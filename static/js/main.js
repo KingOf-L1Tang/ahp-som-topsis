@@ -213,12 +213,194 @@ function exportToExcel(headers, rows, filename) {
     XLSX.writeFile(wb, filename + '.xlsx');
 }
 
-// 页面加载时更新步骤条
+/* ===== 微交互动画系统 ===== */
+
+// 按钮 Ripple 涟漪效果
+function initRippleEffect() {
+    document.addEventListener('click', function(e) {
+        const btn = e.target.closest('.btn');
+        if (!btn || btn.disabled) return;
+
+        const rect = btn.getBoundingClientRect();
+        const size = Math.max(rect.width, rect.height);
+        const x = e.clientX - rect.left - size / 2;
+        const y = e.clientY - rect.top - size / 2;
+
+        const ripple = document.createElement('span');
+        ripple.className = 'ripple';
+        ripple.style.width = ripple.style.height = size + 'px';
+        ripple.style.left = x + 'px';
+        ripple.style.top = y + 'px';
+
+        btn.appendChild(ripple);
+        setTimeout(() => ripple.remove(), 600);
+    });
+}
+
+// 卡片入场动画 (IntersectionObserver)
+function initCardAnimations() {
+    const observer = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry, idx) {
+            if (entry.isIntersecting) {
+                const cards = entry.target.querySelectorAll('.card');
+                cards.forEach(function(card, i) {
+                    setTimeout(function() {
+                        card.classList.add('fade-in-up');
+                        card.style.opacity = '1';
+                    }, i * 100);
+                });
+                observer.unobserve(entry.target);
+            }
+        });
+    }, { threshold: 0.05, rootMargin: '0px 0px -50px 0px' });
+
+    // 观察主内容区
+    const mainContent = document.querySelector('.main-content');
+    if (mainContent) {
+        // 初始隐藏卡片
+        const cards = mainContent.querySelectorAll('.card');
+        cards.forEach(function(card) {
+            card.style.opacity = '0';
+        });
+        observer.observe(mainContent);
+    }
+}
+
+// 数字滚动动画
+function animateNumber(element, start, end, duration) {
+    const startTime = performance.now();
+    const isInteger = Number.isInteger(end);
+
+    function update(currentTime) {
+        const elapsed = currentTime - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        // easeOutExpo 缓动函数
+        const eased = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
+        const current = start + (end - start) * eased;
+
+        if (isInteger) {
+            element.textContent = Math.round(current);
+        } else {
+            element.textContent = current.toFixed(4);
+        }
+
+        if (progress < 1) {
+            requestAnimationFrame(update);
+        } else {
+            element.textContent = isInteger ? end : end.toFixed(4);
+        }
+    }
+    requestAnimationFrame(update);
+}
+
+// 为统计数字添加滚动动画
+function initNumberAnimations() {
+    const observer = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+            if (entry.isIntersecting) {
+                const el = entry.target;
+                const finalText = el.textContent.trim();
+                const finalVal = parseFloat(finalText);
+                if (!isNaN(finalVal) && finalText !== '-' && finalText !== '') {
+                    animateNumber(el, 0, finalVal, 1000);
+                }
+                observer.unobserve(el);
+            }
+        });
+    }, { threshold: 0.5 });
+
+    document.querySelectorAll('.stat-value').forEach(function(el) {
+        observer.observe(el);
+    });
+}
+
+// 表格行交错入场动画
+function animateTableRows(container) {
+    if (!container) return;
+    const rows = container.querySelectorAll('tbody tr');
+    rows.forEach(function(row, i) {
+        row.style.opacity = '0';
+        row.style.transform = 'translateX(-10px)';
+        row.style.transition = 'all 0.3s ease';
+        setTimeout(function() {
+            row.style.opacity = '1';
+            row.style.transform = 'translateX(0)';
+        }, i * 40);
+    });
+}
+
+// 卡片光线扫过效果（鼠标移入时）
+function initCardShine() {
+    document.addEventListener('mouseover', function(e) {
+        const card = e.target.closest('.card');
+        if (!card || card.dataset.shined) return;
+        card.dataset.shined = '1';
+        card.classList.add('shine');
+        setTimeout(function() {
+            card.classList.remove('shine');
+            delete card.dataset.shined;
+        }, 1500);
+    });
+}
+
+// 鼠标跟随光晕（仅 hero-section）
+function initMouseGlow() {
+    const hero = document.querySelector('.hero-section');
+    if (!hero) return;
+
+    hero.addEventListener('mousemove', function(e) {
+        const rect = hero.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const glow = hero.querySelector('.mouse-glow');
+        if (glow) {
+            glow.style.left = x + 'px';
+            glow.style.top = y + 'px';
+        } else {
+            const div = document.createElement('div');
+            div.className = 'mouse-glow';
+            div.style.cssText = 'position:absolute;width:300px;height:300px;border-radius:50%;' +
+                'background:radial-gradient(circle,rgba(0,212,255,0.08) 0%,transparent 70%);' +
+                'pointer-events:none;transform:translate(-50%,-50%);transition:opacity 0.3s;' +
+                'left:' + x + 'px;top:' + y + 'px;z-index:0;';
+            hero.appendChild(div);
+        }
+    });
+
+    hero.addEventListener('mouseleave', function() {
+        const glow = hero.querySelector('.mouse-glow');
+        if (glow) glow.style.opacity = '0';
+        setTimeout(function() {
+            const g = hero.querySelector('.mouse-glow');
+            if (g) g.remove();
+        }, 300);
+    });
+}
+
+// 输入框聚焦发光效果增强
+function initInputGlow() {
+    document.querySelectorAll('.form-control, .form-select, textarea').forEach(function(input) {
+        input.addEventListener('focus', function() {
+            this.parentElement.style.position = 'relative';
+        });
+    });
+}
+
+// 初始化所有微交互
 document.addEventListener('DOMContentLoaded', function() {
+    // 更新步骤条
     const path = window.location.pathname;
     if (path.includes('config')) updateStepBar(1);
     else if (path.includes('ahp')) updateStepBar(2);
     else if (path.includes('topsis')) updateStepBar(3);
     else if (path.includes('som')) updateStepBar(4);
     else updateStepBar(0);
+
+    // 初始化微交互
+    initRippleEffect();
+    initCardAnimations();
+    initNumberAnimations();
+    initCardShine();
+    initMouseGlow();
+    initInputGlow();
 });
