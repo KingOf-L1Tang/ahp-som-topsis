@@ -1,0 +1,176 @@
+{% extends 'base.html' %}
+{% block title %}配置 - AHP-SOM-TOPSIS{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-gear"></i> 系统配置
+            </div>
+            <div class="card-body">
+                <p class="text-muted mb-4">请设置评价指标数量和问卷份数，系统将根据配置生成对应的输入表格。</p>
+
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">
+                            <i class="bi bi-list-ol"></i> 评价指标数量
+                            <span class="info-tooltip" title="参与评价的指标个数，如分子量、细胞保护率等">(?)</span>
+                        </label>
+                        <div class="input-group">
+                            <button class="btn btn-outline-secondary" type="button" onclick="adjustNum('n', -1)"><i class="bi bi-dash"></i></button>
+                            <input type="number" class="form-control text-center fw-bold" id="n" value="6" min="2" max="15">
+                            <button class="btn btn-outline-secondary" type="button" onclick="adjustNum('n', 1)"><i class="bi bi-plus"></i></button>
+                        </div>
+                        <small class="text-muted">范围：2-15 个指标</small>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">
+                            <i class="bi bi-people"></i> 问卷份数
+                            <span class="info-tooltip" title="专家问卷数量，一般为3-5份">(?)</span>
+                        </label>
+                        <div class="input-group">
+                            <button class="btn btn-outline-secondary" type="button" onclick="adjustNum('m', -1)"><i class="bi bi-dash"></i></button>
+                            <input type="number" class="form-control text-center fw-bold" id="m" value="3" min="1" max="10">
+                            <button class="btn btn-outline-secondary" type="button" onclick="adjustNum('m', 1)"><i class="bi bi-plus"></i></button>
+                        </div>
+                        <small class="text-muted">范围：1-10 份（一般3-5份）</small>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">
+                        <i class="bi bi-bullseye"></i> 目标层名称
+                    </label>
+                    <input type="text" class="form-control" id="targetName" value="目标层" placeholder="如：中药成分综合评价">
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-bold">
+                        <i class="bi bi-tags"></i> 指标名称设置
+                    </label>
+                    <div id="indicatorNamesContainer"></div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button class="btn btn-primary btn-lg flex-grow-1" onclick="saveConfig()">
+                        <i class="bi bi-check-circle"></i> 保存配置并进入 AHP
+                    </button>
+                    <a href="{{ url_for('ahp') }}" class="btn btn-outline-secondary btn-lg">
+                        跳过 <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mt-3">
+            <div class="card-header"><i class="bi bi-lightbulb"></i> 配置说明</div>
+            <div class="card-body">
+                <ul class="mb-0">
+                    <li><strong>指标数量</strong>：决定判断矩阵的阶数和评价矩阵的列数</li>
+                    <li><strong>问卷份数</strong>：每位专家填写一份两两比较判断矩阵，系统使用几何平均法合并</li>
+                    <li><strong>指标名称</strong>：用于结果显示和表格表头，可自定义</li>
+                    <li>配置完成后，AHP 页面将自动加载对应数量的问卷输入表格</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// 调整数字输入
+function adjustNum(id, delta) {
+    const input = document.getElementById(id);
+    let val = parseInt(input.value) || 0;
+    val += delta;
+    const min = parseInt(input.min);
+    const max = parseInt(input.max);
+    if (val < min) val = min;
+    if (val > max) val = max;
+    input.value = val;
+    input.dispatchEvent(new Event('input'));
+}
+
+// 生成指标名称输入框
+function generateIndicatorInputs() {
+    const n = parseInt(document.getElementById('n').value) || 6;
+    const container = document.getElementById('indicatorNamesContainer');
+    const defaults = ['分子量', '细胞保护率(%)', 'BioavailabilityScore', 'XLogP3-AA', '氢键受体数', '氢键供体数',
+                      '指标7', '指标8', '指标9', '指标10', '指标11', '指标12', '指标13', '指标14', '指标15'];
+
+    let html = '<div class="row g-2">';
+    for (let i = 0; i < n; i++) {
+        html += `
+            <div class="col-md-4">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text">${i + 1}</span>
+                    <input type="text" class="form-control indicator-name" data-idx="${i}" value="${defaults[i] || '指标' + (i+1)}" placeholder="指标${i+1}">
+                </div>
+            </div>
+        `;
+    }
+    html += '</div>';
+    container.innerHTML = html;
+}
+
+// 保存配置
+async function saveConfig() {
+    const n = parseInt(document.getElementById('n').value);
+    const m = parseInt(document.getElementById('m').value);
+    const targetName = document.getElementById('targetName').value || '目标层';
+
+    const nameInputs = document.querySelectorAll('.indicator-name');
+    const indicatorNames = [];
+    for (let i = 0; i < n; i++) {
+        if (i < nameInputs.length) {
+            indicatorNames.push(nameInputs[i].value || `指标${i+1}`);
+        } else {
+            indicatorNames.push(`指标${i+1}`);
+        }
+    }
+
+    try {
+        const res = await postJSON('/api/config/save', {
+            n: n, m: m,
+            indicator_names: indicatorNames,
+            target_name: targetName
+        });
+        if (res.success) {
+            showToast('配置已保存！即将跳转到 AHP 页面...', 'success');
+            setTimeout(() => window.location.href = '{{ url_for("ahp") }}', 1000);
+        }
+    } catch (e) {
+        showToast('保存失败：' + e.message, 'error');
+    }
+}
+
+// 加载已有配置
+async function loadConfig() {
+    try {
+        const res = await getJSON('/api/config/get');
+        if (res.config) {
+            document.getElementById('n').value = res.config.n;
+            document.getElementById('m').value = res.config.m;
+            document.getElementById('targetName').value = res.config.target_name || '目标层';
+            generateIndicatorInputs();
+            if (res.config.indicator_names) {
+                const inputs = document.querySelectorAll('.indicator-name');
+                res.config.indicator_names.forEach((name, i) => {
+                    if (i < inputs.length) inputs[i].value = name;
+                });
+            }
+        } else {
+            generateIndicatorInputs();
+        }
+    } catch (e) {
+        generateIndicatorInputs();
+    }
+}
+
+// 事件绑定
+document.getElementById('n').addEventListener('input', generateIndicatorInputs);
+document.addEventListener('DOMContentLoaded', loadConfig);
+</script>
+{% endblock %}

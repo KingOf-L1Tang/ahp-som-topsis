@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}AHP-SOM-TOPSIS 综合评价系统{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-dark main-nav">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="{{ url_for('index') }}">
+                <i class="bi bi-grid-3x3-gap-fill"></i>
+                AHP-SOM-TOPSIS 综合评价系统
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navContent">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navContent">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('index') }}">
+                            <i class="bi bi-house-door"></i> 首页
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('config') }}">
+                            <i class="bi bi-gear"></i> 配置
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('ahp') }}">
+                            <i class="bi bi-table"></i> AHP
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('topsis') }}">
+                            <i class="bi bi-bar-chart-line"></i> TOPSIS
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('som') }}">
+                            <i class="bi bi-diagram-3"></i> SOM
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 步骤进度条 -->
+    <div class="step-bar">
+        <div class="container">
+            <div class="d-flex justify-content-between align-items-center">
+                <div class="step-item" id="step-config">
+                    <span class="step-number">1</span>
+                    <span class="step-label">配置</span>
+                </div>
+                <div class="step-line"></div>
+                <div class="step-item" id="step-ahp">
+                    <span class="step-number">2</span>
+                    <span class="step-label">AHP 权重</span>
+                </div>
+                <div class="step-line"></div>
+                <div class="step-item" id="step-topsis">
+                    <span class="step-number">3</span>
+                    <span class="step-label">TOPSIS 评价</span>
+                </div>
+                <div class="step-line"></div>
+                <div class="step-item" id="step-som">
+                    <span class="step-number">4</span>
+                    <span class="step-label">SOM 聚类</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主内容区 -->
+    <div class="container main-content">
+        {% block content %}{% endblock %}
+    </div>
+
+    <!-- 页脚 -->
+    <footer class="footer mt-5">
+        <div class="container text-center">
+            <span class="text-muted">AHP-SOM-TOPSIS 综合评价系统 &copy; 2024</span>
+        </div>
+    </footer>
+
+    <!-- 消息提示 -->
+    <div id="toast-container" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

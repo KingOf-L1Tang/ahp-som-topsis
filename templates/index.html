@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{% block title %}首页 - AHP-SOM-TOPSIS 综合评价系统{% endblock %}
+
+{% block content %}
+<div class="hero-section">
+    <h1>AHP-SOM-TOPSIS 综合评价系统</h1>
+    <p>层次分析法确定权重、自组织映射进行聚类分析、逼近理想解排序法进行综合评价。
+       本系统支持自定义指标数量、多份问卷输入、一致性检验、指标类型设置及结果导出。</p>
+    <a href="{{ url_for('config') }}" class="btn btn-light btn-lg">
+        <i class="bi bi-play-circle"></i> 开始使用
+    </a>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-3">
+        <a href="{{ url_for('config') }}" class="feature-card card">
+            <div class="feature-icon blue">
+                <i class="bi bi-gear-fill"></i>
+            </div>
+            <h5>步骤一：配置</h5>
+            <p>设置指标数量、问卷份数和指标名称</p>
+        </a>
+    </div>
+    <div class="col-md-3">
+        <a href="{{ url_for('ahp') }}" class="feature-card card">
+            <div class="feature-icon green">
+                <i class="bi bi-table"></i>
+            </div>
+            <h5>步骤二：AHP 权重</h5>
+            <p>输入问卷判断矩阵，计算权重和一致性检验</p>
+        </a>
+    </div>
+    <div class="col-md-3">
+        <a href="{{ url_for('topsis') }}" class="feature-card card">
+            <div class="feature-icon orange">
+                <i class="bi bi-bar-chart-line"></i>
+            </div>
+            <h5>步骤三：TOPSIS 评价</h5>
+            <p>设置指标类型，计算贴近度并进行排序</p>
+        </a>
+    </div>
+    <div class="col-md-3">
+        <a href="{{ url_for('som') }}" class="feature-card card">
+            <div class="feature-icon purple">
+                <i class="bi bi-diagram-3"></i>
+            </div>
+            <h5>步骤四：SOM 聚类</h5>
+            <p>训练自组织映射网络，导出可视化PDF</p>
+        </a>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-info-circle"></i> AHP 层次分析法</div>
+            <div class="card-body">
+                <p class="mb-2">由美国学者 Saaty 创建，将主观判断与客观分析相结合。</p>
+                <div class="formula-box">W<sub>i</sub> = (∏a<sub>ij</sub>)<sup>1/n</sup> / Σ(∏a<sub>ij</sub>)<sup>1/n</sup></div>
+                <p class="mb-0 text-muted small">通过两两比较构造判断矩阵，几何平均法计算权重，CR&lt;0.1 通过一致性检验</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-info-circle"></i> TOPSIS 逼近理想解</div>
+            <div class="card-body">
+                <p class="mb-2">通过计算与最优/最劣方案的距离评估方案差异。</p>
+                <div class="formula-box">C<sub>i</sub> = D<sub>i</sub><sup>-</sup> / (D<sub>i</sub><sup>-</sup> + D<sub>i</sub><sup>+</sup>)</div>
+                <p class="mb-0 text-muted small">支持正向、负向、适度三种指标类型，C 值越接近1方案越优</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-info-circle"></i> SOM 自组织映射</div>
+            <div class="card-body">
+                <p class="mb-2">基于竞争学习的无监督神经网络，保持拓扑结构。</p>
+                <div class="formula-box">BMU = argmin ||x - w<sub>j</sub>||</div>
+                <p class="mb-0 text-muted small">U-矩阵、命中图、节点聚类图，支持 PDF 导出</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,590 @@
+{% extends 'base.html' %}
+
+{% block title %}SOM 聚类分析 - AHP-SOM-TOPSIS 综合评价系统{% endblock %}
+
+{% block content %}
+<h2 class="mb-1"><i class="bi bi-diagram-3"></i> SOM 自组织映射聚类分析</h2>
+<p class="text-muted mb-4">基于自组织映射神经网络对样本进行无监督聚类，支持 U-矩阵、命中图、节点聚类图等可视化并导出 PDF 报告。</p>
+
+<div class="row g-4">
+    <!-- 左侧：参数配置与数据输入 -->
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-sliders"></i> SOM 参数配置与数据输入
+            </div>
+            <div class="card-body">
+                <!-- 网格大小与迭代次数 -->
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">
+                            <i class="bi bi-grid-3x3"></i> 网格行数
+                        </label>
+                        <input type="number" class="form-control" id="gridRows" value="4" min="2" max="10">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">
+                            <i class="bi bi-grid-3x3-gap"></i> 网格列数
+                        </label>
+                        <input type="number" class="form-control" id="gridCols" value="4" min="2" max="10">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">
+                            <i class="bi bi-arrow-repeat"></i> 训练迭代次数
+                        </label>
+                        <input type="number" class="form-control" id="iterations" value="1000" min="100" max="100000" step="100">
+                    </div>
+                </div>
+
+                <!-- 操作按钮 -->
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <button class="btn btn-outline-primary" onclick="loadFromTopsis()">
+                        <i class="bi bi-download"></i> 从TOPSIS加载数据
+                    </button>
+                    <button class="btn btn-outline-secondary" onclick="loadExampleData()">
+                        <i class="bi bi-file-earmark-text"></i> 加载示例数据
+                    </button>
+                    <button class="btn btn-warning" onclick="importExcel()">
+                        <i class="bi bi-file-earmark-arrow-up"></i> 导入 Excel
+                    </button>
+                    <button class="btn btn-outline-info" onclick="exportExcel()">
+                        <i class="bi bi-file-earmark-arrow-down"></i> 导出 Excel
+                    </button>
+                    <button class="btn btn-outline-danger" onclick="clearData()">
+                        <i class="bi bi-eraser"></i> 清空
+                    </button>
+                </div>
+
+                <!-- 数据矩阵 -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold">
+                        <i class="bi bi-table"></i> 数据矩阵（CSV格式，每行一个样本，逗号分隔数值）
+                    </label>
+                    <textarea class="form-control font-monospace" id="dataMatrix" rows="8"
+                        placeholder="示例格式（每行一个样本，列为各指标值）：&#10;476.15307,74.81,0.11,-2.9,13,8&#10;432.16325,67.94,0.17,-2.8,11,7&#10;457.15849,71.95,0.17,-2.7,12,7&#10;..."></textarea>
+                    <small class="text-muted">每行代表一个样本，列数需与指标数量一致；可点击"加载示例数据"快速填充</small>
+                </div>
+
+                <!-- 样本名称与指标名称 -->
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">
+                            <i class="bi bi-tags"></i> 样本名称（可选，每行一个或逗号分隔）
+                        </label>
+                        <textarea class="form-control" id="sampleNames" rows="4"
+                            placeholder="如：苦杏仁酸&#10;苄基龙胆双糖苷&#10;L-苦杏仁苷&#10;...&#10;留空则自动命名为样本1、样本2..."></textarea>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">
+                            <i class="bi bi-list-ul"></i> 指标名称（逗号分隔，自动从配置加载）
+                        </label>
+                        <input type="text" class="form-control" id="indicatorNames"
+                            placeholder="如：分子量,细胞保护率(%),BioavailabilityScore,...&#10;留空则自动命名为指标1、指标2...">
+                        <small class="text-muted">页面加载时自动从系统配置读取</small>
+                    </div>
+                </div>
+
+                <!-- 计算按钮 -->
+                <button class="btn btn-primary btn-lg w-100" onclick="calculateSom()">
+                    <i class="bi bi-calculator"></i> 开始 SOM 聚类计算
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧：说明信息 -->
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-info-circle"></i> SOM 算法说明
+            </div>
+            <div class="card-body">
+                <p><strong>自组织映射（Self-Organizing Map, SOM）</strong>是一种基于竞争学习的无监督神经网络，由 Teuvo Kohonen 提出。它能够将高维输入数据映射到低维（通常为二维）网格上，同时保持数据的拓扑结构。</p>
+
+                <h6 class="fw-bold mt-3"><i class="bi bi-lightbulb"></i> 核心概念</h6>
+                <ul>
+                    <li><strong>BMU（最佳匹配单元）</strong>：与输入样本权重距离最近的神经元</li>
+                    <li><strong>U-矩阵</strong>：反映节点间平均距离，亮区为类间边界</li>
+                    <li><strong>命中图</strong>：展示各节点的样本命中数量</li>
+                    <li><strong>节点聚类图</strong>：对 SOM 节点权重进行 KMeans 聚类</li>
+                    <li><strong>组件平面图</strong>：每个指标在网格上的权重分布</li>
+                </ul>
+
+                <div class="formula-box">BMU = argmin<sub>j</sub> ||x - w<sub>j</sub>||</div>
+
+                <h6 class="fw-bold mt-3"><i class="bi bi-gear"></i> 参数说明</h6>
+                <ul class="mb-0">
+                    <li><strong>网格大小</strong>：行×列，决定神经元数量（如 4×4=16 个节点）</li>
+                    <li><strong>迭代次数</strong>：训练步数，越大越收敛（默认 1000）</li>
+                    <li><strong>聚类数 K</strong>：系统自动通过轮廓系数选择最优 K 值</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="card mt-3">
+            <div class="card-header"><i class="bi bi-file-pdf"></i> PDF 报告内容预览</div>
+            <div class="card-body">
+                <p class="mb-2">计算完成后可下载 PDF 报告，包含以下可视化内容：</p>
+                <ul class="mb-0">
+                    <li>U-矩阵（Unified Distance Matrix）</li>
+                    <li>命中图（Hit Map）</li>
+                    <li>节点聚类图（Node Cluster Map）</li>
+                    <li>组件平面图（Component Planes）</li>
+                    <li>聚类统计信息表</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== 结果展示区域 ===== -->
+<div id="resultsSection" style="display: none;">
+    <!-- SOM 基本信息 -->
+    <div class="card mt-4">
+        <div class="card-header">
+            <i class="bi bi-clipboard-data"></i> SOM 聚类结果概览
+        </div>
+        <div class="card-body">
+            <div class="row text-center" id="somInfoRow">
+                <!-- 动态填充 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 聚类统计表 -->
+    <div class="card mt-3">
+        <div class="card-header">
+            <i class="bi bi-bar-chart"></i> 聚类统计信息（各聚类样本数及指标均值）
+        </div>
+        <div class="card-body">
+            <div class="table-responsive" id="clusterStatsContainer">
+                <!-- 动态填充 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 样本-聚类映射表 -->
+    <div class="card mt-3">
+        <div class="card-header">
+            <i class="bi bi-table"></i> 样本-聚类映射表
+        </div>
+        <div class="card-body">
+            <div class="table-responsive" id="sampleClusterContainer" style="max-height: 500px; overflow-y: auto;">
+                <!-- 动态填充 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- PDF 下载 -->
+    <div class="card mt-3">
+        <div class="card-header">
+            <i class="bi bi-file-pdf"></i> PDF 可视化报告下载
+        </div>
+        <div class="card-body">
+            <div class="alert alert-info mb-3">
+                <i class="bi bi-info-circle"></i> PDF 报告包含以下内容：<strong>U-矩阵、命中图、节点聚类图、组件平面图、聚类统计信息</strong>
+            </div>
+            <button class="btn btn-success btn-lg" id="downloadPdfBtn" onclick="downloadPdf()">
+                <i class="bi bi-download"></i> 下载 PDF 报告
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ===== 示例数据（23个样本，6个指标）=====
+const EXAMPLE_DATA = [
+    { name: '苦杏仁酸', values: [476.15307, 74.81, 0.11, -2.9, 13, 8] },
+    { name: '苄基龙胆双糖苷', values: [432.16325, 67.94, 0.17, -2.8, 11, 7] },
+    { name: 'L-苦杏仁苷', values: [457.15849, 71.95, 0.17, -2.7, 12, 7] },
+    { name: 'D-苦杏仁苷', values: [457.15849, 69.06, 0.17, -2.7, 12, 7] },
+    { name: '羟基红花黄色素A', values: [612.16912, 75.63, 0.11, -3.5, 16, 12] },
+    { name: '6-羟基山柰酚-3,6-二-O-β-D-葡萄糖苷-7-O-β-D-葡萄糖醛酸苷', values: [802.18047, 68.26, 0.11, -3, 23, 14] },
+    { name: '氧化芍药苷', values: [496.15816, 79.63, 0.17, -1.4, 12, 6] },
+    { name: '芍药内酯苷', values: [480.16325, 71.78, 0.55, -1, 11, 5] },
+    { name: '芍药苷', values: [480.16325, 83.28, 0.55, -1, 11, 5] },
+    { name: '6-羟基山柰酚-3,6-二-葡萄糖苷', values: [626.14837, 71.04, 0.17, -1.4, 17, 11] },
+    { name: '洋川芎内酯I', values: [224.10492, 77.44, 0.55, 0.5, 4, 2] },
+    { name: '阿魏酸', values: [194.05794, 86.1, 0.85, 1.5, 4, 2] },
+    { name: '毛蕊异黄酮葡萄糖苷', values: [446.12136, 76.59, 0.55, 0.6, 10, 5] },
+    { name: '洋川芎内酯H', values: [224.10492, 85.77, 0.55, 0.5, 4, 2] },
+    { name: '芒柄花苷', values: [430.12645, 75.27, 0.55, 1, 9, 4] },
+    { name: '美迪紫檀苷', values: [462.15268, 73.26, 0.55, 0.8, 10, 4] },
+    { name: '红花黄色素C', values: [614.16364, 69.63, 0.11, -0.1, 14, 10] },
+    { name: '黄芪紫檀烷苷', values: [464.16834, 72.19, 0.55, 1.1, 10, 5] },
+    { name: '毛蕊异黄酮', values: [284.06851, 84.05, 0.55, 2.4, 5, 2] },
+    { name: '芒柄花素', values: [268.0736, 77.96, 0.85, 2.8, 4, 1] },
+    { name: '黄芪甲苷', values: [784.46118, 91.42, 0.17, 1.3, 14, 9] },
+    { name: '正丁基苯酞', values: [190.09944, 85.13, 0.55, 2.8, 2, 0] },
+    { name: '藁本内酯', values: [190.09944, 77.83, 0.55, 2.7, 2, 0] }
+];
+
+// 默认指标名称
+const DEFAULT_INDICATOR_NAMES = ['分子量', '细胞保护率(%)', 'BioavailabilityScore', 'XLogP3-AA', '氢键受体数', '氢键供体数'];
+
+// 当前 PDF 文件名
+let currentPdfFilename = null;
+
+// ===== 加载配置（自动填充指标名称）=====
+async function loadConfig() {
+    try {
+        const res = await getJSON('/api/config/get');
+        if (res.config && res.config.indicator_names && res.config.indicator_names.length > 0) {
+            document.getElementById('indicatorNames').value = res.config.indicator_names.join(',');
+        } else {
+            document.getElementById('indicatorNames').value = DEFAULT_INDICATOR_NAMES.join(',');
+        }
+    } catch (e) {
+        document.getElementById('indicatorNames').value = DEFAULT_INDICATOR_NAMES.join(',');
+    }
+}
+
+// ===== 从 TOPSIS 加载数据 =====
+async function loadFromTopsis() {
+    try {
+        showLoading('正在从 TOPSIS 加载数据...');
+        const res = await getJSON('/api/topsis/load_data');
+        if (!res.data_matrix) {
+            hideLoading();
+            showToast('未找到 TOPSIS 数据，请先在 TOPSIS 页面进行计算', 'warning');
+            return;
+        }
+        // 填充数据矩阵
+        document.getElementById('dataMatrix').value = res.data_matrix.map(row => row.join(',')).join('\n');
+        // 填充样本名称
+        if (res.sample_names && res.sample_names.length > 0) {
+            document.getElementById('sampleNames').value = res.sample_names.join('\n');
+        }
+        // 填充指标名称
+        if (res.indicator_names && res.indicator_names.length > 0) {
+            document.getElementById('indicatorNames').value = res.indicator_names.join(',');
+        }
+        hideLoading();
+        showToast('TOPSIS 数据加载成功！共 ' + res.data_matrix.length + ' 个样本', 'success');
+    } catch (e) {
+        hideLoading();
+        showToast('加载失败：' + e.message, 'error');
+    }
+}
+
+// ===== 加载示例数据 =====
+function loadExampleData() {
+    document.getElementById('dataMatrix').value = EXAMPLE_DATA.map(d => d.values.join(',')).join('\n');
+    document.getElementById('sampleNames').value = EXAMPLE_DATA.map(d => d.name).join('\n');
+    document.getElementById('indicatorNames').value = DEFAULT_INDICATOR_NAMES.join(',');
+    showToast('示例数据已加载！共 ' + EXAMPLE_DATA.length + ' 个样本，' + EXAMPLE_DATA[0].values.length + ' 个指标', 'success');
+}
+
+// ===== 清空数据 =====
+function clearData() {
+    document.getElementById('dataMatrix').value = '';
+    document.getElementById('sampleNames').value = '';
+    document.getElementById('resultsSection').style.display = 'none';
+    currentPdfFilename = null;
+    showToast('数据已清空', 'info');
+}
+
+// ===== Excel 导入 =====
+async function importExcel() {
+    triggerExcelFileInput(async function (file) {
+        showLoading('正在解析 Excel 文件...');
+        try {
+            const result = await parseExcelFile(file, 'auto');
+            const headers = result.headers;
+            const rows = result.rows;
+
+            if (rows.length === 0) {
+                hideLoading();
+                showToast('Excel 文件中没有有效数据行', 'warning');
+                return;
+            }
+
+            // 判断第一列是否为样本名（文本列）
+            const firstColValues = rows.map(function (r) { return r[0]; });
+            const firstColIsText = firstColValues.some(function (v) {
+                const s = String(v).trim();
+                return s !== '' && isNaN(parseFloat(s));
+            });
+
+            let dataRows, sampleNames;
+
+            if (firstColIsText) {
+                // 第一列为样本名
+                sampleNames = firstColValues.map(function (v) { return String(v).trim(); });
+                dataRows = rows.map(function (r) { return r.slice(1); });
+            } else {
+                // 第一列也是数据
+                sampleNames = [];
+                dataRows = rows;
+            }
+
+            // 如果有表头，更新指标名
+            if (headers.length > 0) {
+                let excelIndicators;
+                if (firstColIsText) {
+                    excelIndicators = headers.slice(1);
+                } else {
+                    excelIndicators = headers;
+                }
+                if (excelIndicators.length > 0 && excelIndicators.length === (dataRows[0] ? dataRows[0].length : 0)) {
+                    document.getElementById('indicatorNames').value = excelIndicators.join(',');
+                }
+            }
+
+            // 填充数据矩阵
+            const csvText = dataRows.map(function (r) {
+                return r.join(',');
+            }).join('\n');
+            document.getElementById('dataMatrix').value = csvText;
+
+            // 填充样本名称
+            if (sampleNames.length > 0) {
+                document.getElementById('sampleNames').value = sampleNames.join('\n');
+            }
+
+            hideLoading();
+            showToast('成功导入 ' + dataRows.length + ' 个样本数据', 'success');
+        } catch (e) {
+            hideLoading();
+            showToast('导入失败：' + e.message, 'error');
+        }
+    });
+}
+
+// ===== Excel 导出 =====
+function exportExcel() {
+    const dataText = document.getElementById('dataMatrix').value.trim();
+    if (!dataText) {
+        showToast('没有数据可导出', 'warning');
+        return;
+    }
+    const lines = dataText.split('\n').map(function (s) { return s.trim(); }).filter(function (s) { return s; });
+    const sampleNamesText = document.getElementById('sampleNames').value.trim();
+    const indicatorNamesText = document.getElementById('indicatorNames').value.trim();
+
+    let sampleNames = [];
+    if (sampleNamesText) {
+        sampleNames = sampleNamesText.split('\n').map(function (s) { return s.trim(); }).filter(function (s) { return s; });
+        if (sampleNames.length === 1 && sampleNames[0].includes(',')) {
+            sampleNames = sampleNames[0].split(',').map(function (s) { return s.trim(); });
+        }
+    }
+
+    let indicatorNames = [];
+    if (indicatorNamesText) {
+        indicatorNames = indicatorNamesText.split(',').map(function (s) { return s.trim(); }).filter(function (s) { return s; });
+    }
+
+    const hasSampleNames = sampleNames.length === lines.length;
+    const headers = hasSampleNames ? ['样本名'].concat(indicatorNames) : indicatorNames;
+    const rows = lines.map(function (line, idx) {
+        const vals = line.split(',').map(function (s) { return s.trim(); });
+        return hasSampleNames ? [sampleNames[idx]].concat(vals) : vals;
+    });
+
+    const timestamp = new Date().toISOString().slice(0, 10);
+    exportToExcel(headers, rows, 'som_data_' + timestamp);
+    showToast('已导出 ' + rows.length + ' 个样本数据', 'success');
+}
+
+// ===== 解析数据矩阵 =====
+function parseDataMatrix() {
+    const text = document.getElementById('dataMatrix').value.trim();
+    if (!text) return null;
+    const lines = text.split('\n').map(s => s.trim()).filter(s => s);
+    const matrix = [];
+    let colCount = null;
+    for (let i = 0; i < lines.length; i++) {
+        const parts = lines[i].split(',').map(s => s.trim()).filter(s => s);
+        const values = parts.map(v => parseFloat(v));
+        if (values.some(v => isNaN(v))) {
+            showToast('第 ' + (i + 1) + ' 行包含非数值数据', 'error');
+            return null;
+        }
+        if (colCount === null) {
+            colCount = values.length;
+        } else if (values.length !== colCount) {
+            showToast('第 ' + (i + 1) + ' 行列数不一致（期望 ' + colCount + ' 列，实际 ' + values.length + ' 列）', 'error');
+            return null;
+        }
+        matrix.push(values);
+    }
+    return matrix.length > 0 ? matrix : null;
+}
+
+// ===== 解析样本名称 =====
+function parseSampleNames(expectedCount) {
+    const text = document.getElementById('sampleNames').value.trim();
+    if (!text) {
+        return Array.from({ length: expectedCount }, (_, i) => '样本' + (i + 1));
+    }
+    // 优先按换行分割（支持名称中包含逗号的情况）
+    let names = text.split('\n').map(s => s.trim()).filter(s => s);
+    // 如果只有一行且包含逗号，按逗号分割
+    if (names.length === 1 && names[0].includes(',')) {
+        names = names[0].split(',').map(s => s.trim()).filter(s => s);
+    }
+    if (names.length !== expectedCount) {
+        showToast('样本名称数量（' + names.length + '）与数据行数（' + expectedCount + '）不一致，使用默认名称', 'warning');
+        return Array.from({ length: expectedCount }, (_, i) => '样本' + (i + 1));
+    }
+    return names;
+}
+
+// ===== 解析指标名称 =====
+function parseIndicatorNames(expectedCount) {
+    const text = document.getElementById('indicatorNames').value.trim();
+    if (!text) {
+        return Array.from({ length: expectedCount }, (_, i) => '指标' + (i + 1));
+    }
+    let names = text.split(',').map(s => s.trim()).filter(s => s);
+    if (names.length !== expectedCount) {
+        showToast('指标名称数量（' + names.length + '）与数据列数（' + expectedCount + '）不一致，使用默认名称', 'warning');
+        return Array.from({ length: expectedCount }, (_, i) => '指标' + (i + 1));
+    }
+    return names;
+}
+
+// ===== SOM 计算 =====
+async function calculateSom() {
+    const dataMatrix = parseDataMatrix();
+    if (!dataMatrix) {
+        showToast('请输入有效的数据矩阵', 'error');
+        return;
+    }
+
+    const gridRows = parseInt(document.getElementById('gridRows').value);
+    const gridCols = parseInt(document.getElementById('gridCols').value);
+    const iterations = parseInt(document.getElementById('iterations').value);
+
+    if (!gridRows || gridRows < 2 || !gridCols || gridCols < 2) {
+        showToast('网格行列数需不小于 2', 'error');
+        return;
+    }
+    if (!iterations || iterations < 100) {
+        showToast('迭代次数需不小于 100', 'error');
+        return;
+    }
+
+    const sampleNames = parseSampleNames(dataMatrix.length);
+    const indicatorNames = parseIndicatorNames(dataMatrix[0].length);
+
+    const payload = {
+        data_matrix: dataMatrix,
+        sample_names: sampleNames,
+        indicator_names: indicatorNames,
+        grid_rows: gridRows,
+        grid_cols: gridCols,
+        iterations: iterations
+    };
+
+    try {
+        showLoading('正在进行 SOM 聚类计算，请稍候...');
+        const res = await postJSON('/api/som/calculate', payload);
+        hideLoading();
+        if (res.success) {
+            showToast('SOM 聚类计算完成！', 'success');
+            displayResults(res.result);
+        } else {
+            showToast('计算失败：' + (res.error || '未知错误'), 'error');
+        }
+    } catch (e) {
+        hideLoading();
+        showToast('计算失败：' + e.message, 'error');
+    }
+}
+
+// ===== 显示结果 =====
+function displayResults(result) {
+    const gridRows = result.grid_size[0];
+    const gridCols = result.grid_size[1];
+    const bestK = result.best_k;
+    const m = result.m;
+    const n = result.n;
+    const indicatorNames = result.indicator_names;
+    const sampleNames = result.sample_names;
+    const sampleClusters = result.sample_clusters;
+    const bmuCoords = result.bmu_coords;
+    const clusterStats = result.cluster_stats;
+
+    currentPdfFilename = result.pdf_filename;
+
+    // 显示结果区域
+    document.getElementById('resultsSection').style.display = 'block';
+
+    // SOM 基本信息
+    const infoHtml = `
+        <div class="col-md-3 mb-3">
+            <div class="border rounded p-3 h-100 bg-light">
+                <div class="text-muted small">网格大小</div>
+                <div class="fs-4 fw-bold text-primary">${gridRows} × ${gridCols}</div>
+                <div class="text-muted small">${gridRows * gridCols} 个神经元</div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="border rounded p-3 h-100 bg-light">
+                <div class="text-muted small">聚类数 (K)</div>
+                <div class="fs-4 fw-bold text-success">${bestK}</div>
+                <div class="text-muted small">自动选择最优 K</div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="border rounded p-3 h-100 bg-light">
+                <div class="text-muted small">样本数</div>
+                <div class="fs-4 fw-bold text-info">${m}</div>
+                <div class="text-muted small">个样本参与聚类</div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="border rounded p-3 h-100 bg-light">
+                <div class="text-muted small">指标数</div>
+                <div class="fs-4 fw-bold text-warning">${n}</div>
+                <div class="text-muted small">个评价指标</div>
+            </div>
+        </div>
+    `;
+    document.getElementById('somInfoRow').innerHTML = infoHtml;
+
+    // 聚类统计表
+    const clusterHeaders = ['聚类编号', '样本数'].concat(indicatorNames);
+    const clusterRows = [];
+    for (let cid = 0; cid < bestK; cid++) {
+        const stats = clusterStats[String(cid)];
+        if (stats) {
+            const means = stats.means.map(v => formatNum(v, 2));
+            clusterRows.push(['聚类 ' + cid, stats.count].concat(means));
+        }
+    }
+    document.getElementById('clusterStatsContainer').innerHTML = generateTable(clusterHeaders, clusterRows);
+
+    // 样本-聚类映射表
+    const mappingHeaders = ['样本名', 'BMU坐标(row,col)', '聚类编号'];
+    const mappingRows = [];
+    for (let i = 0; i < sampleNames.length; i++) {
+        mappingRows.push([
+            sampleNames[i],
+            '(' + bmuCoords[i][0] + ', ' + bmuCoords[i][1] + ')',
+            '聚类 ' + sampleClusters[i]
+        ]);
+    }
+    document.getElementById('sampleClusterContainer').innerHTML = generateTable(mappingHeaders, mappingRows);
+
+    // 滚动到结果区域
+    document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+}
+
+// ===== 下载 PDF =====
+function downloadPdf() {
+    if (!currentPdfFilename) {
+        showToast('请先进行 SOM 计算', 'warning');
+        return;
+    }
+    downloadFile('/api/som/download/' + currentPdfFilename);
+}
+
+// ===== 页面初始化 =====
+document.addEventListener('DOMContentLoaded', loadConfig);
+</script>
+{% endblock %}

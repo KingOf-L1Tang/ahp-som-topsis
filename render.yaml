@@ -1,0 +1,16 @@
+# Render Blueprint 配置文件
+# 详见 https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: ahp-som-topsis
+    runtime: python
+    buildCommand: "./build.sh"
+    startCommand: "gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --timeout 120"
+    plan: free
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.10.11
+      - key: FLASK_DEBUG
+        value: "0"
+      - key: MATPLOTLIB_USE
+        value: Agg

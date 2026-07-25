@@ -1,0 +1,771 @@
+{% extends 'base.html' %}
+{% block title %}TOPSIS 评价 - AHP-SOM-TOPSIS{% endblock %}
+
+{% block content %}
+<style>
+    /* TOPSIS 页面专用样式 */
+    .matrix-input input.sample-name { text-align: left; font-weight: 500; }
+    .matrix-input th.col-name { max-width: 130px; }
+    .indicator-config-row { padding: 10px 12px; border-radius: 8px; transition: background 0.15s; }
+    .indicator-config-row:hover { background: #f8fafc; }
+    .moderate-fields .form-label { color: var(--text-muted); font-size: 0.75rem; }
+    .tab-pane { padding-top: 16px; }
+    .result-empty { color: var(--text-muted); text-align: center; padding: 40px 0; }
+    .weights-wrap { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+</style>
+
+<!-- 页面说明 -->
+<div class="card">
+    <div class="card-header">
+        <i class="bi bi-bar-chart-line"></i> TOPSIS 综合评价
+    </div>
+    <div class="card-body">
+        <p class="text-muted mb-2">
+            TOPSIS（逼近理想解排序法）根据各样本与正负理想解的贴近程度进行综合评价。请先加载 AHP 指标与权重，输入评价数据并配置指标类型，然后进行计算。
+        </p>
+        <div class="formula-box mb-0">
+            <span class="fw-bold">标准化公式：</span>
+            正向 y=(x-min)/(max-min) &nbsp;|&nbsp;
+            负向 y=(max-x)/(max-min) &nbsp;|&nbsp;
+            适度 y=1-|x-d<sub>best</sub>|/max|x-d<sub>best</sub>| &nbsp;|&nbsp;
+            贴近度 C=D<sup>-</sup>/(D<sup>-</sup>+D<sup>+</sup>)
+        </div>
+    </div>
+</div>
+
+<!-- 评价数据输入 -->
+<div class="card">
+    <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <span><i class="bi bi-table"></i> 评价数据输入</span>
+        <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-primary btn-sm" onclick="loadAHPData()">
+                <i class="bi bi-cloud-download"></i> 加载 AHP 数据
+            </button>
+            <button class="btn btn-success btn-sm" onclick="loadExampleData()">
+                <i class="bi bi-file-earmark-spreadsheet"></i> 加载示例数据
+            </button>
+            <button class="btn btn-warning btn-sm" onclick="importExcel()">
+                <i class="bi bi-file-earmark-arrow-up"></i> 导入 Excel
+            </button>
+            <button class="btn btn-outline-info btn-sm" onclick="exportExcel()">
+                <i class="bi bi-file-earmark-arrow-down"></i> 导出 Excel
+            </button>
+            <button class="btn btn-outline-secondary btn-sm" onclick="downloadTemplate()">
+                <i class="bi bi-file-earmark-code"></i> 下载模板
+            </button>
+            <button class="btn btn-outline-secondary btn-sm" onclick="clearData()">
+                <i class="bi bi-eraser"></i> 清空
+            </button>
+        </div>
+    </div>
+    <div class="card-body">
+        <!-- Excel 导入提示 -->
+        <div class="alert alert-light border py-2 mb-3">
+            <small class="text-muted">
+                <i class="bi bi-info-circle"></i>
+                <strong>Excel 导入格式：</strong>第一行为表头（样本名 + 各指标名称），后续每行一个样本。
+                第一列为样本名（文本），后续列为各指标数值。支持 .xlsx / .xls / .csv 格式。
+                可点击「下载模板」获取标准格式。
+            </small>
+        </div>
+        <!-- AHP 权重展示 -->
+        <div id="weightsDisplay" class="mb-3"></div>
+
+        <!-- 数据输入表格 -->
+        <div class="table-responsive" style="max-height: 520px; overflow: auto;">
+            <table class="matrix-input" id="dataTable">
+                <thead></thead>
+                <tbody id="dataBody"></tbody>
+            </table>
+        </div>
+        <div class="mt-2 d-flex gap-2">
+            <button class="btn btn-outline-primary btn-sm" onclick="addSampleRow()">
+                <i class="bi bi-plus-lg"></i> 添加样本行
+            </button>
+            <span class="text-muted align-self-center small" id="rowCount">共 0 个样本</span>
+        </div>
+    </div>
+</div>
+
+<!-- 指标类型配置 -->
+<div class="card">
+    <div class="card-header">
+        <i class="bi bi-sliders"></i> 指标类型配置
+    </div>
+    <div class="card-body">
+        <p class="text-muted small mb-3">
+            正向：数值越大越好；负向：数值越小越好；适度：存在最优值 d<sub>best</sub>，偏离越远越差（需填写最优值，min/max 为可选参考）。
+        </p>
+        <div id="indicatorTypeConfig"></div>
+    </div>
+</div>
+
+<!-- 计算按钮 -->
+<div class="text-center mb-4">
+    <button class="btn btn-primary btn-lg px-5" onclick="calculate()">
+        <i class="bi bi-calculator"></i> 开始 TOPSIS 计算
+    </button>
+</div>
+
+<!-- 计算结果 -->
+<div class="card" id="resultsCard" style="display:none;">
+    <div class="card-header">
+        <i class="bi bi-clipboard-data"></i> 计算结果
+    </div>
+    <div class="card-body">
+        <ul class="nav nav-tabs" id="resultTabs" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active" type="button" data-tab="std">标准化矩阵</button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" type="button" data-tab="weighted">加权标准化矩阵</button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" type="button" data-tab="ideal">正负理想解</button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" type="button" data-tab="ranking">贴近度排序</button>
+            </li>
+        </ul>
+        <div class="tab-content mt-3">
+            <div id="tab-std"></div>
+            <div id="tab-weighted" style="display:none;"></div>
+            <div id="tab-ideal" style="display:none;"></div>
+            <div id="tab-ranking" style="display:none;"></div>
+        </div>
+
+        <!-- 计算成功后跳转 SOM 的操作栏 -->
+        <div id="nextStepBar" class="mt-4 pt-3 border-top" style="display:none;">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="text-success">
+                    <i class="bi bi-check-circle-fill"></i>
+                    <strong>TOPSIS 计算完成！</strong>
+                    <span class="text-muted">数据已自动保存，可直接进入 SOM 聚类分析。</span>
+                </div>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-outline-primary" onclick="exportResultExcel()">
+                        <i class="bi bi-file-earmark-arrow-down"></i> 导出结果 Excel
+                    </button>
+                    <a href="{{ url_for('som') }}" class="btn btn-success btn-lg">
+                        <i class="bi bi-diagram-3"></i> 下一步：SOM 聚类分析
+                        <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* ===== 全局状态 ===== */
+let indicatorNames = ['分子量', '细胞保护率(%)', 'BioavailabilityScore', 'XLogP3-AA', '氢键受体数', '氢键供体数'];
+let weights = [];
+let indicatorTypes = [];
+let moderateValues = [];
+let moderateMin = [];
+let moderateMax = [];
+
+/* ===== 示例数据（23 个样本，6 个指标）===== */
+const EXAMPLE_INDICATORS = ['分子量', '细胞保护率(%)', 'BioavailabilityScore', 'XLogP3-AA', '氢键受体数', '氢键供体数'];
+const EXAMPLE_TYPES = ['moderate', 'positive', 'moderate', 'moderate', 'moderate', 'moderate'];
+const EXAMPLE_MODERATE = [325, null, 0.5, 2, 5, 3];
+const EXAMPLE_DATA = [
+    ['苦杏仁酸', 476.15307, 74.81, 0.11, -2.9, 13, 8],
+    ['苄基龙胆双糖苷', 432.16325, 67.94, 0.17, -2.8, 11, 7],
+    ['L-苦杏仁苷', 457.15849, 71.95, 0.17, -2.7, 12, 7],
+    ['D-苦杏仁苷', 457.15849, 69.06, 0.17, -2.7, 12, 7],
+    ['羟基红花黄色素A', 612.16912, 75.63, 0.11, -3.5, 16, 12],
+    ['6-羟基山柰酚-3,6-二-O-β-D-葡萄糖苷-7-O-β-D-葡萄糖醛酸苷', 802.18047, 68.26, 0.11, -3, 23, 14],
+    ['氧化芍药苷', 496.15816, 79.63, 0.17, -1.4, 12, 6],
+    ['芍药内酯苷', 480.16325, 71.78, 0.55, -1, 11, 5],
+    ['芍药苷', 480.16325, 83.28, 0.55, -1, 11, 5],
+    ['6-羟基山柰酚-3,6-二-葡萄糖苷', 626.14837, 71.04, 0.17, -1.4, 17, 11],
+    ['洋川芎内酯I', 224.10492, 77.44, 0.55, 0.5, 4, 2],
+    ['阿魏酸', 194.05794, 86.1, 0.85, 1.5, 4, 2],
+    ['毛蕊异黄酮葡萄糖苷', 446.12136, 76.59, 0.55, 0.6, 10, 5],
+    ['洋川芎内酯H', 224.10492, 85.77, 0.55, 0.5, 4, 2],
+    ['芒柄花苷', 430.12645, 75.27, 0.55, 1, 9, 4],
+    ['美迪紫檀苷', 462.15268, 73.26, 0.55, 0.8, 10, 4],
+    ['红花黄色素C', 614.16364, 69.63, 0.11, -0.1, 14, 10],
+    ['黄芪紫檀烷苷', 464.16834, 72.19, 0.55, 1.1, 10, 5],
+    ['毛蕊异黄酮', 284.06851, 84.05, 0.55, 2.4, 5, 2],
+    ['芒柄花素', 268.0736, 77.96, 0.85, 2.8, 4, 1],
+    ['黄芪甲苷', 784.46118, 91.42, 0.17, 1.3, 14, 9],
+    ['正丁基苯酞', 190.09944, 85.13, 0.55, 2.8, 2, 0],
+    ['藁本内酯', 190.09944, 77.83, 0.55, 2.7, 2, 0]
+];
+
+/* ===== 工具函数 ===== */
+function escapeHtml(s) {
+    if (s === null || s === undefined) return '';
+    return String(s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+}
+
+function resetTypeState(n) {
+    indicatorTypes = new Array(n).fill('positive');
+    moderateValues = new Array(n).fill(null);
+    moderateMin = new Array(n).fill('');
+    moderateMax = new Array(n).fill('');
+}
+
+function updateRowCount() {
+    const count = document.querySelectorAll('#dataBody tr').length;
+    const el = document.getElementById('rowCount');
+    if (el) el.textContent = '共 ' + count + ' 个样本';
+}
+
+/* ===== 权重展示 ===== */
+function renderWeights() {
+    const el = document.getElementById('weightsDisplay');
+    if (!weights || !weights.length) {
+        el.innerHTML = '<div class="alert alert-info py-2 mb-0"><i class="bi bi-info-circle"></i> 尚未加载 AHP 权重，点击"加载 AHP 数据"获取权重；否则计算时将使用等权重。</div>';
+        return;
+    }
+    let html = '<div class="weights-wrap"><h6 class="fw-bold mb-3"><i class="bi bi-bar-chart-fill"></i> AHP 权重</h6>';
+    indicatorNames.forEach(function (name, i) {
+        const w = weights[i] || 0;
+        const pct = (w * 100).toFixed(2);
+        html += '<div class="mb-2">' +
+            '<div class="d-flex justify-content-between"><span>' + escapeHtml(name) + '</span>' +
+            '<span class="fw-bold">' + formatNum(w, 6) + ' (' + pct + '%)</span></div>' +
+            '<div class="weight-bar-container"><div class="weight-bar" style="width:' + Math.max(pct, 2) + '%;">' + pct + '%</div></div>' +
+            '</div>';
+    });
+    html += '</div>';
+    el.innerHTML = html;
+}
+
+/* ===== 数据输入表格 ===== */
+function buildHeader() {
+    const thead = document.querySelector('#dataTable thead');
+    let html = '<tr><th style="min-width:160px; text-align:left;">样本名</th>';
+    indicatorNames.forEach(function (name) {
+        html += '<th class="col-name" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</th>';
+    });
+    html += '<th style="width:60px;">操作</th></tr>';
+    thead.innerHTML = html;
+}
+
+function collectSamples() {
+    const rows = document.querySelectorAll('#dataBody tr');
+    const samples = [];
+    rows.forEach(function (tr) {
+        const nameInput = tr.querySelector('.sample-name');
+        const valInputs = tr.querySelectorAll('.cell-val');
+        const values = [];
+        valInputs.forEach(function (inp) { values.push(inp.value); });
+        samples.push({ name: nameInput ? nameInput.value : '', values: values });
+    });
+    return samples;
+}
+
+function renderDataBody(samples) {
+    const body = document.getElementById('dataBody');
+    const n = indicatorNames.length;
+    let html = '';
+    samples.forEach(function (s, idx) {
+        html += '<tr>';
+        html += '<td><input type="text" class="form-control form-control-sm sample-name" value="' + escapeHtml(s.name) + '" placeholder="样本' + (idx + 1) + '"></td>';
+        for (let j = 0; j < n; j++) {
+            const v = s.values[j] !== undefined ? s.values[j] : '';
+            html += '<td><input type="number" step="any" class="form-control form-control-sm cell-val" value="' + escapeHtml(String(v)) + '"></td>';
+        }
+        html += '<td><button class="btn btn-outline-danger btn-sm py-0 px-1" onclick="removeSampleRow(this)" title="删除该行"><i class="bi bi-trash"></i></button></td>';
+        html += '</tr>';
+    });
+    body.innerHTML = html;
+    updateRowCount();
+}
+
+function rebuildColumns() {
+    const samples = collectSamples();
+    const n = indicatorNames.length;
+    samples.forEach(function (s) {
+        while (s.values.length < n) s.values.push('');
+        s.values = s.values.slice(0, n);
+    });
+    buildHeader();
+    renderDataBody(samples);
+}
+
+function addSampleRow(name, values) {
+    const n = indicatorNames.length;
+    const samples = collectSamples();
+    samples.push({ name: name || '', values: values || new Array(n).fill('') });
+    renderDataBody(samples);
+    // 滚动到新增行
+    const body = document.getElementById('dataBody');
+    body.lastElementChild && body.lastElementChild.querySelector('.sample-name') && body.lastElementChild.querySelector('.sample-name').focus();
+}
+
+function removeSampleRow(btn) {
+    const tr = btn.closest('tr');
+    if (tr) tr.remove();
+    updateRowCount();
+}
+
+function clearData() {
+    renderDataBody([]);
+    addSampleRow();
+}
+
+/* ===== 指标类型配置 ===== */
+function renderIndicatorConfig() {
+    const container = document.getElementById('indicatorTypeConfig');
+    let html = '';
+    if (!indicatorNames.length) {
+        container.innerHTML = '<div class="result-empty">请先加载 AHP 数据或示例数据</div>';
+        return;
+    }
+    indicatorNames.forEach(function (name, i) {
+        const t = indicatorTypes[i] || 'positive';
+        const dbest = moderateValues[i];
+        html += '<div class="indicator-config-row" data-idx="' + i + '">' +
+            '<div class="row g-2 align-items-center">' +
+            '<div class="col-md-3"><span class="fw-bold">' + (i + 1) + '. ' + escapeHtml(name) + '</span></div>' +
+            '<div class="col-md-3">' +
+            '<select class="form-select form-select-sm indicator-type-select type-' + t + '" onchange="onTypeChange(' + i + ', this.value)">' +
+            '<option value="positive"' + (t === 'positive' ? ' selected' : '') + '>正向 (positive)</option>' +
+            '<option value="negative"' + (t === 'negative' ? ' selected' : '') + '>负向 (negative)</option>' +
+            '<option value="moderate"' + (t === 'moderate' ? ' selected' : '') + '>适度 (moderate)</option>' +
+            '</select>' +
+            '</div>' +
+            '<div class="col-md-6 moderate-fields" style="' + (t === 'moderate' ? '' : 'display:none;') + '">' +
+            '<div class="row g-1">' +
+            '<div class="col-4"><label class="form-label mb-0">最优值 d_best</label>' +
+            '<input type="number" step="any" class="form-control form-control-sm" value="' + (dbest === null || dbest === undefined ? '' : dbest) + '" oninput="setModerateValue(' + i + ', this.value)"></div>' +
+            '<div class="col-4"><label class="form-label mb-0">下限 min (可选)</label>' +
+            '<input type="number" step="any" class="form-control form-control-sm" value="' + escapeHtml(String(moderateMin[i] || '')) + '" oninput="setModerateMin(' + i + ', this.value)"></div>' +
+            '<div class="col-4"><label class="form-label mb-0">上限 max (可选)</label>' +
+            '<input type="number" step="any" class="form-control form-control-sm" value="' + escapeHtml(String(moderateMax[i] || '')) + '" oninput="setModerateMax(' + i + ', this.value)"></div>' +
+            '</div>' +
+            '</div>' +
+            '</div>' +
+            '</div>';
+    });
+    container.innerHTML = html;
+}
+
+function onTypeChange(i, val) {
+    indicatorTypes[i] = val;
+    const row = document.querySelector('.indicator-config-row[data-idx="' + i + '"]');
+    if (!row) return;
+    const fields = row.querySelector('.moderate-fields');
+    fields.style.display = val === 'moderate' ? '' : 'none';
+    const sel = row.querySelector('select');
+    sel.classList.remove('type-positive', 'type-negative', 'type-moderate');
+    sel.classList.add('type-' + val);
+}
+
+function setModerateValue(i, val) {
+    moderateValues[i] = val === '' ? null : parseFloat(val);
+}
+function setModerateMin(i, val) { moderateMin[i] = val; }
+function setModerateMax(i, val) { moderateMax[i] = val; }
+
+/* ===== 加载 AHP 数据 ===== */
+async function loadAHPData() {
+    try {
+        const cfgRes = await getJSON('/api/config/get');
+        const ahpRes = await getJSON('/api/ahp/result');
+        const config = cfgRes.config;
+        const ahp = ahpRes.result;
+        if (!config || !config.indicator_names || !config.indicator_names.length) {
+            showToast('未找到配置数据，请先在配置页面设置指标', 'warning');
+            return;
+        }
+        const newNames = config.indicator_names.slice();
+        const n = newNames.length;
+        // 若指标数量变化则重置类型为正向
+        if (indicatorNames.length !== n) {
+            resetTypeState(n);
+        }
+        indicatorNames = newNames;
+        if (ahp && ahp.weights && ahp.weights.length === n) {
+            weights = ahp.weights.slice();
+            showToast('已加载 AHP 指标名称与权重', 'success');
+        } else {
+            weights = [];
+            showToast('已加载指标名称，未找到匹配的 AHP 权重（将使用等权重）', 'warning');
+        }
+        rebuildColumns();
+        renderIndicatorConfig();
+        renderWeights();
+    } catch (e) {
+        showToast('加载失败：' + e.message, 'error');
+    }
+}
+
+async function fetchWeights() {
+    try {
+        const res = await getJSON('/api/ahp/result');
+        if (res.result && res.result.weights && res.result.weights.length === indicatorNames.length) {
+            weights = res.result.weights.slice();
+        } else {
+            weights = [];
+        }
+        renderWeights();
+    } catch (e) {
+        weights = [];
+        renderWeights();
+    }
+}
+
+/* ===== 加载示例数据 ===== */
+function loadExampleData() {
+    indicatorNames = EXAMPLE_INDICATORS.slice();
+    indicatorTypes = EXAMPLE_TYPES.slice();
+    moderateValues = EXAMPLE_MODERATE.slice();
+    moderateMin = new Array(indicatorNames.length).fill('');
+    moderateMax = new Array(indicatorNames.length).fill('');
+    const samples = EXAMPLE_DATA.map(function (row) {
+        return { name: row[0], values: row.slice(1).map(String) };
+    });
+    buildHeader();
+    renderDataBody(samples);
+    renderIndicatorConfig();
+    fetchWeights();
+    showToast('已加载 23 个示例样本数据', 'success');
+}
+
+/* ===== Excel 导入 ===== */
+async function importExcel() {
+    triggerExcelFileInput(async function (file) {
+        showLoading('正在解析 Excel 文件...');
+        try {
+            const result = await parseExcelFile(file, 'auto');
+            const headers = result.headers;
+            const rows = result.rows;
+
+            if (rows.length === 0) {
+                hideLoading();
+                showToast('Excel 文件中没有有效数据行', 'warning');
+                return;
+            }
+
+            // 判断数据列数（不含样本名列）
+            const dataColCount = rows[0].length - 1;
+
+            if (dataColCount < 1) {
+                hideLoading();
+                showToast('Excel 数据列数不足，至少需要样本名 + 1 个指标列', 'error');
+                return;
+            }
+
+            // 如果有表头，使用表头更新指标名
+            if (headers.length > 0) {
+                const excelIndicators = headers.slice(1); // 去掉第一列"样本名"
+                if (excelIndicators.length === dataColCount && excelIndicators.length > 0) {
+                    // 检查是否与当前指标名不同
+                    const sameAsCurrent = excelIndicators.length === indicatorNames.length &&
+                        excelIndicators.every(function (h, i) { return h === indicatorNames[i]; });
+                    if (!sameAsCurrent) {
+                        indicatorNames = excelIndicators.map(String);
+                        // 指标名变化时重置类型配置
+                        if (indicatorTypes.length !== indicatorNames.length) {
+                            resetTypeState(indicatorNames.length);
+                        }
+                        renderIndicatorConfig();
+                        showToast('已从 Excel 表头更新指标名称', 'info');
+                    }
+                }
+            }
+
+            const n = indicatorNames.length;
+
+            // 如果数据列数与指标数不匹配
+            if (dataColCount !== n) {
+                hideLoading();
+                showToast('Excel 数据列数（' + dataColCount + '）与指标数（' + n + '）不匹配，请检查文件格式', 'error');
+                return;
+            }
+
+            // 填充数据
+            const samples = rows.map(function (row, idx) {
+                const name = String(row[0] || '').trim() || ('样本' + (idx + 1));
+                const values = [];
+                for (let j = 1; j <= n; j++) {
+                    values.push(row[j] !== undefined ? String(row[j]) : '');
+                }
+                return { name: name, values: values };
+            });
+
+            buildHeader();
+            renderDataBody(samples);
+            renderWeights();
+
+            hideLoading();
+            showToast('成功导入 ' + samples.length + ' 个样本数据', 'success');
+        } catch (e) {
+            hideLoading();
+            showToast('导入失败：' + e.message, 'error');
+        }
+    });
+}
+
+/* ===== Excel 导出 ===== */
+function exportExcel() {
+    const samples = collectSamples();
+    if (samples.length === 0) {
+        showToast('没有数据可导出', 'warning');
+        return;
+    }
+    const headers = ['样本名'].concat(indicatorNames);
+    const rows = samples.map(function (s) {
+        return [s.name].concat(s.values);
+    });
+    const timestamp = new Date().toISOString().slice(0, 10);
+    exportToExcel(headers, rows, 'topsis_data_' + timestamp);
+    showToast('已导出 ' + samples.length + ' 个样本数据', 'success');
+}
+
+/* ===== 下载 Excel 模板 ===== */
+function downloadTemplate() {
+    const headers = ['样本名'].concat(indicatorNames);
+    // 生成 3 行空模板示例
+    const rows = [];
+    for (let i = 1; i <= 3; i++) {
+        const row = ['样本' + i];
+        for (let j = 0; j < indicatorNames.length; j++) {
+            row.push('');
+        }
+        rows.push(row);
+    }
+    exportToExcel(headers, rows, 'topsis_template');
+    showToast('模板已下载，请按格式填写数据', 'success');
+}
+
+/* ===== 导出 TOPSIS 结果 Excel ===== */
+function exportResultExcel() {
+    const samples = collectSamples();
+    if (samples.length === 0) {
+        showToast('没有数据可导出', 'warning');
+        return;
+    }
+    const headers = ['样本名'].concat(indicatorNames, ['D+（正理想距离）', 'D-（负理想距离）', 'C（贴近度）', '排名']);
+    const rankingTab = document.getElementById('tab-ranking');
+    const rankingRows = rankingTab.querySelectorAll('tbody tr');
+    const resultData = [];
+    rankingRows.forEach(function (tr) {
+        const tds = tr.querySelectorAll('td');
+        resultData.push({
+            name: tds[0] ? tds[0].textContent.trim() : '',
+            dplus: tds[1] ? tds[1].textContent.trim() : '',
+            dminus: tds[2] ? tds[2].textContent.trim() : '',
+            c: tds[3] ? tds[3].textContent.trim() : '',
+            rank: tds[4] ? tds[4].textContent.trim() : ''
+        });
+    });
+
+    const rows = samples.map(function (s) {
+        const match = resultData.find(function (r) { return r.name === s.name; });
+        return [s.name].concat(s.values, [
+            match ? match.dplus : '',
+            match ? match.dminus : '',
+            match ? match.c : '',
+            match ? match.rank : ''
+        ]);
+    });
+    const timestamp = new Date().toISOString().slice(0, 10);
+    exportToExcel(headers, rows, 'topsis_result_' + timestamp);
+    showToast('结果已导出', 'success');
+}
+
+/* ===== 计算 ===== */
+async function calculate() {
+    const samples = collectSamples();
+    if (!samples.length) { showToast('请先输入至少一个样本数据', 'warning'); return; }
+    const n = indicatorNames.length;
+    if (!n) { showToast('请先加载指标配置', 'warning'); return; }
+
+    const dataMatrix = [];
+    const sampleNames = [];
+    for (let i = 0; i < samples.length; i++) {
+        const s = samples[i];
+        const name = s.name || ('样本' + (i + 1));
+        const vals = [];
+        for (let j = 0; j < n; j++) {
+            const v = parseFloat(s.values[j]);
+            if (isNaN(v)) {
+                showToast('样本"' + name + '"的【' + indicatorNames[j] + '】数据无效', 'error');
+                return;
+            }
+            vals.push(v);
+        }
+        sampleNames.push(name);
+        dataMatrix.push(vals);
+    }
+
+    const moderateValuesOut = [];
+    for (let j = 0; j < n; j++) {
+        if (indicatorTypes[j] === 'moderate') {
+            const v = moderateValues[j];
+            if (v === null || v === undefined || v === '' || isNaN(parseFloat(v))) {
+                showToast('适度指标【' + indicatorNames[j] + '】未设置最优值 d_best', 'error');
+                return;
+            }
+            moderateValuesOut.push(parseFloat(v));
+        } else {
+            moderateValuesOut.push(null);
+        }
+    }
+
+    const payload = {
+        data_matrix: dataMatrix,
+        sample_names: sampleNames,
+        indicator_names: indicatorNames.slice(),
+        indicator_types: indicatorTypes.slice(),
+        moderate_values: moderateValuesOut
+    };
+    if (weights && weights.length === n) {
+        payload.weights = weights.slice();
+    }
+
+    showLoading('正在进行 TOPSIS 计算...');
+    try {
+        const res = await postJSON('/api/topsis/calculate', payload);
+        hideLoading();
+        if (res.success) {
+            displayResults(res.result);
+            showToast('TOPSIS 计算完成', 'success');
+        } else {
+            showToast('计算失败：' + (res.error || '未知错误'), 'error');
+        }
+    } catch (e) {
+        hideLoading();
+        showToast('请求失败：' + e.message, 'error');
+    }
+}
+
+/* ===== 结果展示 ===== */
+function displayResults(r) {
+    document.getElementById('resultsCard').style.display = '';
+    document.getElementById('nextStepBar').style.display = '';
+    renderStandardized(r);
+    renderWeighted(r);
+    renderIdeal(r);
+    renderRanking(r);
+    // 默认显示第一个标签
+    switchTab('std');
+    document.getElementById('resultsCard').scrollIntoView({ behavior: 'smooth' });
+}
+
+function renderStandardized(r) {
+    const headers = ['样本名'].concat(r.indicator_names);
+    const rows = r.sample_names.map(function (name, i) {
+        return [name].concat(r.standardized[i].map(function (v) { return formatNum(v, 4); }));
+    });
+    document.getElementById('tab-std').innerHTML =
+        '<h6 class="fw-bold mb-2">标准化矩阵 (Y)</h6>' + generateTable(headers, rows);
+}
+
+function renderWeighted(r) {
+    const headers = ['样本名'].concat(r.indicator_names);
+    const rows = r.sample_names.map(function (name, i) {
+        return [name].concat(r.weighted[i].map(function (v) { return formatNum(v, 6); }));
+    });
+    let wInfo = r.weights.map(function (w, j) {
+        return escapeHtml(r.indicator_names[j]) + '=' + formatNum(w, 6);
+    }).join('，');
+    document.getElementById('tab-weighted').innerHTML =
+        '<h6 class="fw-bold mb-2">加权标准化矩阵 (Z=W·Y)</h6>' +
+        '<p class="text-muted small mb-2">权重：' + wInfo + '</p>' +
+        generateTable(headers, rows);
+}
+
+function renderIdeal(r) {
+    const headers = ['指标', '类型', 'Z⁺ (正理想解)', 'Z⁻ (负理想解)'];
+    const rows = r.indicator_names.map(function (name, j) {
+        const detail = r.std_details[j] || {};
+        const typeLabel = detail.type || '';
+        return [name, typeLabel, formatNum(r.z_plus[j], 6), formatNum(r.z_minus[j], 6)];
+    });
+    document.getElementById('tab-ideal').innerHTML =
+        '<h6 class="fw-bold mb-2">正负理想解</h6>' +
+        '<p class="text-muted small mb-2">Z⁺ 取各指标加权值最大，Z⁻ 取各指标加权值最小。</p>' +
+        generateTable(headers, rows);
+}
+
+function renderRanking(r) {
+    const headers = ['样本名', 'D⁺ (正理想距离)', 'D⁻ (负理想距离)', 'C (贴近度)', '排名'];
+    const arr = r.sample_names.map(function (name, i) {
+        return {
+            name: name,
+            dplus: r.d_plus[i],
+            dminus: r.d_minus[i],
+            c: r.closeness[i],
+            rank: r.ranking[i]
+        };
+    });
+    arr.sort(function (a, b) { return a.rank - b.rank; });
+
+    let html = '<h6 class="fw-bold mb-2">贴近度排序</h6>';
+    html += '<p class="text-muted small mb-2">C = D⁻ / (D⁻ + D⁺)，按贴近度降序排名，前三名高亮显示。</p>';
+    html += '<table class="data-table"><thead><tr>';
+    headers.forEach(function (h) { html += '<th>' + h + '</th>'; });
+    html += '</tr></thead><tbody>';
+    arr.forEach(function (o) {
+        const cls = o.rank <= 3 ? 'rank-' + o.rank : '';
+        html += '<tr class="' + cls + '">';
+        html += '<td>' + escapeHtml(o.name) + '</td>';
+        html += '<td>' + formatNum(o.dplus, 6) + '</td>';
+        html += '<td>' + formatNum(o.dminus, 6) + '</td>';
+        html += '<td>' + formatNum(o.c, 6) + '</td>';
+        html += '<td>' + o.rank + '</td>';
+        html += '</tr>';
+    });
+    html += '</tbody></table>';
+    document.getElementById('tab-ranking').innerHTML = html;
+}
+
+/* ===== 标签切换 ===== */
+function switchTab(tab) {
+    document.querySelectorAll('#resultTabs .nav-link').forEach(function (btn) {
+        btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
+    });
+    ['std', 'weighted', 'ideal', 'ranking'].forEach(function (t) {
+        const el = document.getElementById('tab-' + t);
+        if (el) el.style.display = (t === tab) ? '' : 'none';
+    });
+}
+
+document.querySelectorAll('#resultTabs .nav-link').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        switchTab(this.getAttribute('data-tab'));
+    });
+});
+
+/* ===== 初始化 ===== */
+async function initPage() {
+    let names = ['分子量', '细胞保护率(%)', 'BioavailabilityScore', 'XLogP3-AA', '氢键受体数', '氢键供体数'];
+    let w = [];
+    try {
+        const cfgRes = await getJSON('/api/config/get');
+        if (cfgRes.config && cfgRes.config.indicator_names && cfgRes.config.indicator_names.length) {
+            names = cfgRes.config.indicator_names.slice();
+        }
+        const ahpRes = await getJSON('/api/ahp/result');
+        if (ahpRes.result && ahpRes.result.weights && ahpRes.result.weights.length === names.length) {
+            w = ahpRes.result.weights.slice();
+        }
+    } catch (e) { /* 忽略，使用默认 */ }
+    indicatorNames = names;
+    weights = w;
+    resetTypeState(names.length);
+    buildHeader();
+    renderIndicatorConfig();
+    renderWeights();
+    // 初始 3 个空样本行
+    renderDataBody([]);
+    addSampleRow();
+    addSampleRow();
+    addSampleRow();
+}
+
+document.addEventListener('DOMContentLoaded', initPage);
+</script>
+{% endblock %}

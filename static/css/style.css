@@ -1,0 +1,420 @@
+/* ===== 全局样式 ===== */
+:root {
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --primary-light: #dbeafe;
+    --success: #16a34a;
+    --warning: #d97706;
+    --danger: #dc2626;
+    --bg: #f1f5f9;
+    --card-bg: #ffffff;
+    --border: #e2e8f0;
+    --text: #1e293b;
+    --text-muted: #64748b;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+/* ===== 导航栏 ===== */
+.main-nav {
+    background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+}
+
+.navbar-brand {
+    font-weight: 700;
+    font-size: 1.25rem;
+}
+
+.nav-link {
+    font-weight: 500;
+    padding: 0.5rem 1rem !important;
+    transition: all 0.2s;
+    border-radius: 6px;
+    margin: 0 2px;
+}
+
+.nav-link:hover, .nav-link.active {
+    background-color: rgba(255,255,255,0.15);
+}
+
+/* ===== 步骤进度条 ===== */
+.step-bar {
+    background: white;
+    padding: 20px 0;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    margin-bottom: 24px;
+}
+
+.step-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    opacity: 0.4;
+    transition: opacity 0.3s;
+}
+
+.step-item.active {
+    opacity: 1;
+}
+
+.step-item.completed {
+    opacity: 0.7;
+}
+
+.step-number {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--border);
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.9rem;
+}
+
+.step-item.active .step-number {
+    background: var(--primary);
+    color: white;
+}
+
+.step-item.completed .step-number {
+    background: var(--success);
+    color: white;
+}
+
+.step-label {
+    font-weight: 500;
+    font-size: 0.9rem;
+}
+
+.step-line {
+    flex: 1;
+    height: 2px;
+    background: var(--border);
+    margin: 0 12px;
+}
+
+/* ===== 主内容 ===== */
+.main-content {
+    flex: 1;
+    max-width: 1400px;
+    padding-bottom: 40px;
+}
+
+/* ===== 卡片 ===== */
+.card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    margin-bottom: 24px;
+}
+
+.card-header {
+    background: var(--primary-light);
+    border-bottom: 1px solid var(--border);
+    border-radius: 12px 12px 0 0 !important;
+    font-weight: 600;
+    padding: 14px 20px;
+}
+
+.card-body {
+    padding: 24px;
+}
+
+/* ===== 按钮 ===== */
+.btn-primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    font-weight: 500;
+}
+
+.btn-primary:hover {
+    background: var(--primary-dark);
+    border-color: var(--primary-dark);
+}
+
+/* ===== 表格 ===== */
+table.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+
+table.data-table th {
+    background: #f8fafc;
+    color: var(--text);
+    font-weight: 600;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    text-align: center;
+    white-space: nowrap;
+}
+
+table.data-table td {
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    text-align: center;
+}
+
+table.data-table tr:nth-child(even) {
+    background: #f8fafc;
+}
+
+table.data-table tr:hover {
+    background: var(--primary-light);
+}
+
+/* 矩阵输入表格 */
+table.matrix-input {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+table.matrix-input th,
+table.matrix-input td {
+    border: 1px solid var(--border);
+    padding: 4px;
+    text-align: center;
+}
+
+table.matrix-input th {
+    background: #f8fafc;
+    font-weight: 600;
+    font-size: 0.85rem;
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+table.matrix-input input {
+    width: 100%;
+    border: none;
+    text-align: center;
+    padding: 6px 4px;
+    font-size: 0.9rem;
+    background: transparent;
+}
+
+table.matrix-input input:focus {
+    outline: 2px solid var(--primary);
+    border-radius: 4px;
+    background: white;
+}
+
+table.matrix-input input.diagonal {
+    background: #f1f5f9;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+table.matrix-input td.lower-triangle {
+    background: #f8fafc;
+}
+
+/* ===== 指标类型选择器 ===== */
+.indicator-type-select {
+    padding: 4px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    font-size: 0.85rem;
+}
+
+.type-positive { color: var(--success); }
+.type-negative { color: var(--danger); }
+.type-moderate { color: var(--warning); }
+
+/* ===== 结果展示 ===== */
+.result-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-weight: 600;
+    font-size: 0.85rem;
+}
+
+.badge-pass {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.badge-fail {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.weight-bar-container {
+    background: var(--border);
+    border-radius: 4px;
+    height: 24px;
+    overflow: hidden;
+    position: relative;
+}
+
+.weight-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--primary), #60a5fa);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: 8px;
+    color: white;
+    font-size: 0.8rem;
+    font-weight: 600;
+    transition: width 0.5s ease;
+}
+
+/* ===== 首页 ===== */
+.hero-section {
+    text-align: center;
+    padding: 60px 20px;
+    background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%);
+    color: white;
+    border-radius: 16px;
+    margin-bottom: 40px;
+}
+
+.hero-section h1 {
+    font-size: 2.5rem;
+    font-weight: 700;
+    margin-bottom: 16px;
+}
+
+.hero-section p {
+    font-size: 1.1rem;
+    opacity: 0.9;
+    max-width: 700px;
+    margin: 0 auto 24px;
+}
+
+.feature-card {
+    text-align: center;
+    padding: 30px 20px;
+    transition: transform 0.2s, box-shadow 0.2s;
+    cursor: pointer;
+    text-decoration: none;
+    color: inherit;
+    display: block;
+}
+
+.feature-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+    color: inherit;
+}
+
+.feature-icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 16px;
+    font-size: 1.8rem;
+}
+
+.feature-icon.blue { background: #dbeafe; color: #2563eb; }
+.feature-icon.green { background: #dcfce7; color: #16a34a; }
+.feature-icon.orange { background: #fed7aa; color: #ea580c; }
+.feature-icon.purple { background: #e9d5ff; color: #7c3aed; }
+
+.feature-card h5 {
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.feature-card p {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+/* ===== Tab 切换 ===== */
+.nav-tabs .nav-link {
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.nav-tabs .nav-link.active {
+    color: var(--primary);
+    font-weight: 600;
+}
+
+/* ===== 加载动画 ===== */
+.loading-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(255,255,255,0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+}
+
+.spinner-box {
+    text-align: center;
+}
+
+.spinner-box .spinner-border {
+    width: 3rem;
+    height: 3rem;
+    color: var(--primary);
+}
+
+.spinner-box p {
+    margin-top: 12px;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+/* ===== 公式展示 ===== */
+.formula-box {
+    background: #f8fafc;
+    border-left: 4px solid var(--primary);
+    padding: 12px 16px;
+    border-radius: 0 8px 8px 0;
+    margin: 12px 0;
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+}
+
+/* ===== 页脚 ===== */
+.footer {
+    padding: 20px 0;
+    border-top: 1px solid var(--border);
+    background: white;
+}
+
+/* ===== 响应式 ===== */
+@media (max-width: 768px) {
+    .step-label { display: none; }
+    .hero-section h1 { font-size: 1.8rem; }
+    table.data-table { font-size: 0.8rem; }
+    table.data-table th, table.data-table td { padding: 6px 8px; }
+}
+
+/* ===== 排名高亮 ===== */
+.rank-1 { background: #fef3c7 !important; font-weight: 600; }
+.rank-2 { background: #f0fdf4 !important; }
+.rank-3 { background: #eff6ff !important; }
+
+/* ===== 工具提示 ===== */
+.info-tooltip {
+    color: var(--text-muted);
+    cursor: help;
+    font-size: 0.85rem;
+}

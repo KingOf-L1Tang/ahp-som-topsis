@@ -1,0 +1,615 @@
+{% extends 'base.html' %}
+{% block title %}AHP 层次分析法 - AHP-SOM-TOPSIS{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-table"></i> AHP 层次分析法 - 问卷输入与权重计算</span>
+        <div class="btn-group btn-group-sm">
+            <button class="btn btn-outline-primary" onclick="loadConfig()">
+                <i class="bi bi-arrow-repeat"></i> 加载配置
+            </button>
+            <button class="btn btn-outline-success" onclick="loadExampleData()">
+                <i class="bi bi-file-earmark-text"></i> 加载示例问卷
+            </button>
+        </div>
+    </div>
+    <div class="card-body">
+        <!-- 配置信息展示 -->
+        <div id="configInfo" class="alert alert-info d-none">
+            <i class="bi bi-info-circle"></i>
+            <span id="configInfoText"></span>
+        </div>
+
+        <!-- 问卷输入区 -->
+        <div id="questionnaireContainer">
+            <p class="text-muted text-center py-4">请先点击「加载配置」按钮加载指标和问卷配置</p>
+        </div>
+
+        <!-- 操作按钮 -->
+        <div class="d-flex gap-2 flex-wrap mt-3" id="actionButtons" style="display:none !important;">
+            <button class="btn btn-primary btn-lg" onclick="calculateAHP()">
+                <i class="bi bi-calculator"></i> 计算 AHP 权重
+            </button>
+            <button class="btn btn-success btn-lg" onclick="saveQuestionnaire()">
+                <i class="bi bi-save"></i> 保存问卷
+            </button>
+            <button class="btn btn-outline-secondary btn-lg" onclick="showLoadModal()">
+                <i class="bi bi-folder2-open"></i> 加载已保存问卷
+            </button>
+            <a href="{{ url_for('topsis') }}" class="btn btn-outline-primary btn-lg ms-auto">
+                下一步：TOPSIS <i class="bi bi-arrow-right"></i>
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- 结果展示区 -->
+<div id="resultSection" style="display:none;">
+    <!-- 一致性检验结果 -->
+    <div class="card">
+        <div class="card-header"><i class="bi bi-check2-circle"></i> 一致性检验结果</div>
+        <div class="card-body">
+            <div class="row text-center mb-3">
+                <div class="col-md-3">
+                    <div class="stat-box">
+                        <div class="stat-label">最大特征值 λmax</div>
+                        <div class="stat-value" id="statLambdaMax">-</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-box">
+                        <div class="stat-label">一致性指标 CI</div>
+                        <div class="stat-value" id="statCI">-</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-box">
+                        <div class="stat-label">随机一致性 RI</div>
+                        <div class="stat-value" id="statRI">-</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-box">
+                        <div class="stat-label">一致性比率 CR</div>
+                        <div class="stat-value" id="statCR">-</div>
+                        <div id="statCRBadge"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab 切换 -->
+    <div class="card">
+        <div class="card-body">
+            <ul class="nav nav-tabs" role="tablist">
+                <li class="nav-item">
+                    <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-weights">
+                        <i class="bi bi-bar-chart"></i> 权重结果
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-combined">
+                        <i class="bi bi-grid-3x3"></i> 判断集成矩阵
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-steps">
+                        <i class="bi bi-list-ol"></i> 计算步骤
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-experts">
+                        <i class="bi bi-people"></i> 各专家一致性
+                    </button>
+                </li>
+            </ul>
+            <div class="tab-content mt-3">
+                <!-- 权重结果 -->
+                <div class="tab-pane fade show active" id="tab-weights">
+                    <div id="weightsTable"></div>
+                </div>
+                <!-- 判断集成矩阵 -->
+                <div class="tab-pane fade" id="tab-combined">
+                    <p class="text-muted mb-2">公式2: 几何平均法合并专家矩阵 Ā = (∏a<sub>ij</sub><sup>k</sup>)<sup>1/m</sup></p>
+                    <div id="combinedMatrixTable"></div>
+                </div>
+                <!-- 计算步骤 -->
+                <div class="tab-pane fade" id="tab-steps">
+                    <div id="stepsContent"></div>
+                </div>
+                <!-- 各专家一致性 -->
+                <div class="tab-pane fade" id="tab-experts">
+                    <div id="expertsTable"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 加载问卷 Modal -->
+<div class="modal fade" id="loadModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-folder2-open"></i> 已保存的问卷</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="savedFilesList"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.stat-box {
+    background: #f8fafc;
+    border-radius: 10px;
+    padding: 16px;
+    border: 1px solid #e2e8f0;
+}
+.stat-label { font-size: 0.85rem; color: #64748b; margin-bottom: 4px; }
+.stat-value { font-size: 1.6rem; font-weight: 700; color: #1e293b; }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentConfig = null;
+let ahpResult = null;
+let indicatorNames = [];
+let n = 6, m = 3;
+
+// 示例问卷数据（来自上传文档）
+const exampleMatrices = [
+    // 问卷1
+    [[1,'1/7','1/6','1/5','1/4','1/2'],
+     [7,1,3,4,5,6],
+     [6,'1/3',1,2,3,6],
+     [5,'1/4','1/2',1,2,3],
+     [4,'1/5','1/3','1/2',1,5],
+     [2,'1/6','1/6','1/3','1/5',1]],
+    // 问卷2
+    [[1,'1/5',6,5,3,2],
+     [5,1,7,6,5,4],
+     ['1/6','1/7',1,'1/2','1/3','1/4'],
+     ['1/5','1/6',2,1,'1/2','1/3'],
+     ['1/3','1/5',3,2,1,'1/2'],
+     ['1/2','1/4',4,3,2,1]],
+    // 问卷3
+    [[1,'1/7',7,4,3,2],
+     [7,1,7,6,4,3],
+     ['1/7','1/7',1,'1/2','1/3','1/4'],
+     ['1/4','1/6',2,1,'1/2','1/4'],
+     ['1/3','1/4',3,2,1,'1/4'],
+     ['1/2','1/3',4,4,4,1]]
+];
+
+// 加载配置
+async function loadConfig() {
+    try {
+        const res = await getJSON('/api/config/get');
+        if (res.config) {
+            currentConfig = res.config;
+            n = res.config.n;
+            m = res.config.m;
+            indicatorNames = res.config.indicator_names;
+            document.getElementById('configInfo').classList.remove('d-none');
+            document.getElementById('configInfoText').textContent =
+                `目标层：${res.config.target_name} | 指标数量：${n} | 问卷份数：${m} | 指标：${indicatorNames.join('、')}`;
+            generateQuestionnaires();
+            document.getElementById('actionButtons').style.display = 'flex';
+        } else {
+            // 使用默认配置
+            n = 6; m = 3;
+            indicatorNames = ['分子量', '细胞保护率(%)', 'BioavailabilityScore', 'XLogP3-AA', '氢键受体数', '氢键供体数'];
+            currentConfig = { n, m, indicator_names: indicatorNames, target_name: '目标层' };
+            document.getElementById('configInfo').classList.remove('d-none');
+            document.getElementById('configInfoText').textContent =
+                `使用默认配置 | 指标数量：${n} | 问卷份数：${m} | 指标：${indicatorNames.join('、')}`;
+            generateQuestionnaires();
+            document.getElementById('actionButtons').style.display = 'flex';
+        }
+    } catch (e) {
+        showToast('加载配置失败：' + e.message, 'error');
+    }
+}
+
+// 生成问卷输入表格
+function generateQuestionnaires() {
+    const container = document.getElementById('questionnaireContainer');
+    let html = '';
+
+    for (let k = 0; k < m; k++) {
+        html += `
+        <div class="card mb-3">
+            <div class="card-header bg-light">
+                <strong>问卷 ${k + 1}</strong>
+                <span class="text-muted">（专家${k + 1}的判断矩阵）</span>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="matrix-input" id="matrix-${k}">
+                        <thead><tr><th></th>`;
+        for (let j = 0; j < n; j++) {
+            html += `<th title="${indicatorNames[j]}">${indicatorNames[j]}</th>`;
+        }
+        html += '</tr></thead><tbody>';
+        for (let i = 0; i < n; i++) {
+            html += `<tr><th title="${indicatorNames[i]}">${indicatorNames[i]}</th>`;
+            for (let j = 0; j < n; j++) {
+                if (i === j) {
+                    html += `<td><input type="text" class="diagonal" value="1" readonly data-row="${i}" data-col="${j}" data-matrix="${k}"></td>`;
+                } else if (i < j) {
+                    html += `<td><input type="text" value="" placeholder="比值" data-row="${i}" data-col="${j}" data-matrix="${k}" onchange="autoFillLower(${k}, ${i}, ${j}, this.value)"></td>`;
+                } else {
+                    html += `<td class="lower-triangle"><input type="text" value="" readonly data-row="${i}" data-col="${j}" data-matrix="${k}"></td>`;
+                }
+            }
+            html += '</tr>';
+        }
+        html += '</tbody></table></div>';
+        html += `<small class="text-muted">提示：填写上三角（行指标比列指标），如 7 表示行指标强烈重要，1/7 表示列指标强烈重要。下三角自动取倒数。</small>`;
+        html += '</div></div>';
+    }
+
+    container.innerHTML = html;
+}
+
+// 自动填充下三角（取倒数）
+function autoFillLower(matrixIdx, row, col, value) {
+    if (!value) return;
+    const val = parseFraction(value);
+    const reciprocal = 1 / val;
+    // 格式化倒数
+    let displayVal;
+    if (Math.abs(reciprocal - Math.round(reciprocal)) < 1e-10) {
+        displayVal = String(Math.round(reciprocal));
+    } else {
+        displayVal = `1/${Math.round(val)}`;
+    }
+    const lowerInput = document.querySelector(`input[data-matrix="${matrixIdx}"][data-row="${col}"][data-col="${row}"]`);
+    if (lowerInput) {
+        lowerInput.value = displayVal;
+    }
+}
+
+// 收集所有矩阵数据
+function collectMatrices() {
+    const matrices = [];
+    for (let k = 0; k < m; k++) {
+        const matrix = [];
+        for (let i = 0; i < n; i++) {
+            const row = [];
+            for (let j = 0; j < n; j++) {
+                const input = document.querySelector(`input[data-matrix="${k}"][data-row="${i}"][data-col="${j}"]`);
+                let val = input ? input.value : '1';
+                if (!val || val.trim() === '') {
+                    if (i === j) val = '1';
+                    else val = '1';
+                }
+                row.push(val);
+            }
+            matrix.push(row);
+        }
+        matrices.push(matrix);
+    }
+    return matrices;
+}
+
+// 加载示例问卷数据
+function loadExampleData() {
+    if (!currentConfig) {
+        n = 6; m = 3;
+        indicatorNames = ['分子量', '细胞保护率(%)', 'BioavailabilityScore', 'XLogP3-AA', '氢键受体数', '氢键供体数'];
+        currentConfig = { n, m, indicator_names: indicatorNames, target_name: '目标层' };
+        document.getElementById('configInfo').classList.remove('d-none');
+        document.getElementById('configInfoText').textContent =
+            `使用默认配置 | 指标数量：${n} | 问卷份数：${m} | 指标：${indicatorNames.join('、')}`;
+        generateQuestionnaires();
+        document.getElementById('actionButtons').style.display = 'flex';
+    }
+
+    for (let k = 0; k < Math.min(m, exampleMatrices.length); k++) {
+        for (let i = 0; i < n; i++) {
+            for (let j = 0; j < n; j++) {
+                const input = document.querySelector(`input[data-matrix="${k}"][data-row="${i}"][data-col="${j}"]`);
+                if (input) {
+                    const val = exampleMatrices[k][i][j];
+                    if (typeof val === 'number' && Math.abs(val - Math.round(val)) < 1e-10) {
+                        input.value = String(val);
+                    } else if (typeof val === 'string') {
+                        input.value = val;
+                    } else {
+                        input.value = val.toString();
+                    }
+                }
+            }
+        }
+    }
+    showToast('示例问卷数据已加载！', 'success');
+}
+
+// AHP 计算
+async function calculateAHP() {
+    const matrices = collectMatrices();
+
+    // 验证数据
+    for (let k = 0; k < matrices.length; k++) {
+        for (let i = 0; i < n; i++) {
+            for (let j = 0; j < n; j++) {
+                try {
+                    parseFraction(matrices[k][i][j]);
+                } catch (e) {
+                    showToast(`问卷${k+1} 第${i+1}行第${j+1}列数据格式错误`, 'error');
+                    return;
+                }
+            }
+        }
+    }
+
+    showLoading('正在计算 AHP 权重...');
+    try {
+        const res = await postJSON('/api/ahp/calculate', {
+            matrices: matrices,
+            indicator_names: indicatorNames,
+            target_name: currentConfig ? currentConfig.target_name : '目标层'
+        });
+
+        if (res.success) {
+            ahpResult = res.result;
+            displayResults(ahpResult);
+            showToast('AHP 计算完成！', 'success');
+        } else {
+            showToast('计算失败：' + (res.error || '未知错误'), 'error');
+        }
+    } catch (e) {
+        showToast('计算失败：' + e.message, 'error');
+    } finally {
+        hideLoading();
+    }
+}
+
+// 显示结果
+function displayResults(result) {
+    document.getElementById('resultSection').style.display = 'block';
+
+    // 一致性检验
+    document.getElementById('statLambdaMax').textContent = formatNum(result.lambda_max, 4);
+    document.getElementById('statCI').textContent = formatNum(result.ci, 4);
+    document.getElementById('statRI').textContent = formatNum(result.ri, 2);
+    document.getElementById('statCR').textContent = formatNum(result.cr, 4);
+
+    const crBadge = document.getElementById('statCRBadge');
+    if (result.passed) {
+        crBadge.innerHTML = '<span class="result-badge badge-pass"><i class="bi bi-check-circle"></i> 通过 (CR<0.1)</span>';
+    } else {
+        crBadge.innerHTML = '<span class="result-badge badge-fail"><i class="bi bi-x-circle"></i> 未通过 (CR≥0.1)</span>';
+    }
+
+    // 权重表
+    displayWeights(result);
+    // 集成矩阵
+    displayCombinedMatrix(result);
+    // 计算步骤
+    displaySteps(result);
+    // 各专家一致性
+    displayExperts(result);
+
+    // 滚动到结果区
+    document.getElementById('resultSection').scrollIntoView({ behavior: 'smooth' });
+}
+
+// 显示权重表
+function displayWeights(result) {
+    const weights = result.weights;
+    const names = result.indicator_names;
+    let maxWeight = Math.max(...weights);
+
+    let html = '<table class="data-table"><thead><tr><th>指标</th><th>权重</th><th>权重占比</th></tr></thead><tbody>';
+    for (let i = 0; i < weights.length; i++) {
+        const pct = (weights[i] * 100).toFixed(2);
+        const barWidth = (weights[i] / maxWeight * 100).toFixed(1);
+        html += `<tr>
+            <td><strong>${names[i]}</strong></td>
+            <td>${formatNum(weights[i], 4)}</td>
+            <td>
+                <div class="weight-bar-container">
+                    <div class="weight-bar" style="width: ${barWidth}%">${pct}%</div>
+                </div>
+            </td>
+        </tr>`;
+    }
+    html += `<tr style="font-weight:700;background:#f1f5f9;">
+        <td>合计</td><td>${formatNum(weights.reduce((a,b)=>a+b,0), 4)}</td><td>100%</td>
+    </tr>`;
+    html += '</tbody></table>';
+    document.getElementById('weightsTable').innerHTML = html;
+}
+
+// 显示集成矩阵
+function displayCombinedMatrix(result) {
+    const matrix = result.combined_matrix;
+    const names = result.indicator_names;
+    let html = '<table class="data-table"><thead><tr><th></th>';
+    names.forEach(name => html += `<th title="${name}">${name}</th>`);
+    html += '</tr></thead><tbody>';
+    for (let i = 0; i < matrix.length; i++) {
+        html += `<tr><th title="${names[i]}">${names[i]}</th>`;
+        for (let j = 0; j < matrix[i].length; j++) {
+            html += `<td>${formatNum(matrix[i][j], 4)}</td>`;
+        }
+        html += '</tr>';
+    }
+    html += '</tbody></table>';
+    document.getElementById('combinedMatrixTable').innerHTML = html;
+}
+
+// 显示计算步骤
+function displaySteps(result) {
+    const names = result.indicator_names;
+    const rowProducts = result.row_products;
+    const nthRoots = result.nth_roots;
+    const weights = result.weights;
+    const awVector = result.aw_vector;
+
+    let html = '<div class="formula-box mb-3"><strong>公式3:</strong> W<sub>i</sub> = (∏a<sub>ij</sub>)<sup>1/n</sup> / Σ(∏a<sub>ij</sub>)<sup>1/n</sup></div>';
+
+    // 步骤表格
+    html += '<table class="data-table"><thead><tr><th>指标</th><th>①行乘积 B</th><th>②开n次方 M</th><th>③归一化 W</th><th>ĀW</th><th>ĀW/W</th></tr></thead><tbody>';
+    for (let i = 0; i < weights.length; i++) {
+        html += `<tr>
+            <td><strong>${names[i]}</strong></td>
+            <td>${formatNum(rowProducts[i], 4)}</td>
+            <td>${formatNum(nthRoots[i], 4)}</td>
+            <td>${formatNum(weights[i], 4)}</td>
+            <td>${formatNum(awVector[i], 4)}</td>
+            <td>${formatNum(awVector[i] / weights[i], 4)}</td>
+        </tr>`;
+    }
+    html += '</tbody></table>';
+
+    // λmax 计算
+    html += `<div class="formula-box mt-3">
+        <strong>公式6:</strong> λmax = (1/n) × Σ(ĀW<sub>i</sub> / W<sub>i</sub>) = ${formatNum(result.lambda_max, 4)}<br>
+        <strong>公式4:</strong> CI = (λmax - n) / (n-1) = (${formatNum(result.lambda_max, 4)} - ${result.n}) / ${result.n - 1} = ${formatNum(result.ci, 4)}<br>
+        <strong>公式5:</strong> CR = CI / RI = ${formatNum(result.ci, 4)} / ${formatNum(result.ri, 2)} = ${formatNum(result.cr, 4)} ${result.passed ? '< 0.1 ✓' : '≥ 0.1 ✗'}
+    </div>`;
+
+    document.getElementById('stepsContent').innerHTML = html;
+}
+
+// 显示各专家一致性
+function displayExperts(result) {
+    const experts = result.expert_results;
+    let html = '<table class="data-table"><thead><tr><th>专家</th><th>λmax</th><th>CI</th><th>RI</th><th>CR</th><th>一致性</th></tr></thead><tbody>';
+    experts.forEach(e => {
+        html += `<tr>
+            <td><strong>专家${e.expert_id}</strong></td>
+            <td>${formatNum(e.lambda_max, 4)}</td>
+            <td>${formatNum(e.ci, 4)}</td>
+            <td>${formatNum(e.ri, 2)}</td>
+            <td>${formatNum(e.cr, 4)}</td>
+            <td>${e.passed ? '<span class="result-badge badge-pass">通过</span>' : '<span class="result-badge badge-fail">未通过</span>'}</td>
+        </tr>`;
+    });
+    html += '</tbody></table>';
+    document.getElementById('expertsTable').innerHTML = html;
+}
+
+// 保存问卷
+async function saveQuestionnaire() {
+    const matrices = collectMatrices();
+    showLoading('正在保存问卷...');
+    try {
+        const res = await postJSON('/api/questionnaire/save', {
+            matrices: matrices,
+            indicator_names: indicatorNames,
+            target_name: currentConfig ? currentConfig.target_name : '目标层'
+        });
+        if (res.success) {
+            showToast(res.message, 'success');
+        } else {
+            showToast('保存失败：' + (res.error || '未知错误'), 'error');
+        }
+    } catch (e) {
+        showToast('保存失败：' + e.message, 'error');
+    } finally {
+        hideLoading();
+    }
+}
+
+// 显示加载问卷 Modal
+async function showLoadModal() {
+    const modal = new bootstrap.Modal(document.getElementById('loadModal'));
+    modal.show();
+
+    try {
+        const res = await getJSON('/api/questionnaire/list');
+        const files = res.files || [];
+        let html = '';
+        if (files.length === 0) {
+            html = '<p class="text-muted text-center py-4">暂无已保存的问卷</p>';
+        } else {
+            html = '<table class="data-table"><thead><tr><th>文件名</th><th>保存时间</th><th>大小</th><th>操作</th></tr></thead><tbody>';
+            files.forEach(f => {
+                html += `<tr>
+                    <td>${f.filename}</td>
+                    <td>${f.modify_time}</td>
+                    <td>${(f.size / 1024).toFixed(1)} KB</td>
+                    <td>
+                        <button class="btn btn-sm btn-primary" onclick="loadSavedFile('${f.filename}')"><i class="bi bi-folder2-open"></i> 加载</button>
+                        <a class="btn btn-sm btn-outline-secondary" href="/api/questionnaire/download/${f.filename}"><i class="bi bi-download"></i> 下载</a>
+                    </td>
+                </tr>`;
+            });
+            html += '</tbody></table>';
+        }
+        document.getElementById('savedFilesList').innerHTML = html;
+    } catch (e) {
+        showToast('加载列表失败：' + e.message, 'error');
+    }
+}
+
+// 加载已保存的问卷
+async function loadSavedFile(filename) {
+    try {
+        const res = await getJSON(`/api/questionnaire/load/${filename}`);
+        if (res.success) {
+            const data = res.data;
+            n = data.n;
+            m = data.m;
+            indicatorNames = data.indicator_names;
+            currentConfig = { n, m, indicator_names: indicatorNames, target_name: data.target_name };
+
+            document.getElementById('configInfo').classList.remove('d-none');
+            document.getElementById('configInfoText').textContent =
+                `目标层：${data.target_name} | 指标数量：${n} | 问卷份数：${m} | 指标：${indicatorNames.join('、')}`;
+            generateQuestionnaires();
+
+            // 填充数据
+            for (let k = 0; k < Math.min(m, data.questionnaires.length); k++) {
+                for (let i = 0; i < n; i++) {
+                    for (let j = 0; j < n; j++) {
+                        const input = document.querySelector(`input[data-matrix="${k}"][data-row="${i}"][data-col="${j}"]`);
+                        if (input && data.questionnaires[k][i][j] !== undefined) {
+                            input.value = String(data.questionnaires[k][i][j]);
+                        }
+                    }
+                }
+            }
+            document.getElementById('actionButtons').style.display = 'flex';
+            bootstrap.Modal.getInstance(document.getElementById('loadModal')).hide();
+            showToast('问卷加载成功！', 'success');
+        }
+    } catch (e) {
+        showToast('加载失败：' + e.message, 'error');
+    }
+}
+
+// 页面加载时尝试加载已有结果
+async function loadExistingResult() {
+    try {
+        const res = await getJSON('/api/ahp/result');
+        if (res.result) {
+            ahpResult = res.result;
+            // 同时加载配置
+            const configRes = await getJSON('/api/config/get');
+            if (configRes.config) {
+                currentConfig = configRes.config;
+                n = configRes.config.n;
+                m = configRes.config.m;
+                indicatorNames = configRes.config.indicator_names;
+            }
+            displayResults(ahpResult);
+        }
+    } catch (e) {
+        // ignore
+    }
+}
+
+document.addEventListener('DOMContentLoaded', loadExistingResult);
+</script>
+{% endblock %}
